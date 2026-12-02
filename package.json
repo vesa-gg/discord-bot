@@ -31,7 +31,7 @@
     "bump-version": "./scripts/bump-version.sh"
   },
   "dependencies": {
-    "@vesa-gg/core": "github:vesa-gg/core#v0.1.0",
+    "@vesa-gg/core": "github:vesa-gg/core#v0.4.0",
     "date-fns-tz": "^3.2.0",
     "discord.js": "^14.16.2"
   },

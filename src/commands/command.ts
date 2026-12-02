@@ -1,4 +1,4 @@
-import { memberRoleIds } from "../utility/utility";
+import { toActor } from "../utility/utility";
 import { ChatInputCommandInteraction, SlashCommandBuilder } from "discord.js";
 import {
   CustomInteraction,
@@ -311,7 +311,7 @@ export abstract class AdminCommand extends Command {
   async childExecute(interaction: CustomInteraction) {
     await interaction.invisibleReply("Checking if user is authorized");
     if (
-      !(await this.authService.memberIsAdmin(memberRoleIds(interaction.member)))
+      !(await this.authService.can(toActor(interaction.member), "scrim_admin"))
     ) {
       await interaction.editReply("User calling command is not authorized");
       return;

@@ -1,4 +1,4 @@
-import { memberRoleIds } from "../../utility/utility";
+import { toActor } from "../../utility/utility";
 import { MemberCommand } from "../command";
 import { CustomInteraction } from "../interaction";
 import { OverstatService, AuthService } from "@vesa-gg/core";
@@ -39,8 +39,9 @@ export class LinkOverstatCommand extends MemberCommand {
     try {
       if (
         tryingToAssignSomeoneElse &&
-        !(await this.authService.memberIsAdmin(
-          memberRoleIds(interaction.member),
+        !(await this.authService.can(
+          toActor(interaction.member),
+          "scrim_admin",
         ))
       ) {
         await interaction.editReply(

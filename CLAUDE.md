@@ -50,7 +50,7 @@ docs/
 
 All commands extend one of two abstract classes — never `Command` directly:
 
-- **`AdminCommand`** — `childExecute()` sends an ephemeral acknowledgment, checks `authService.memberIsAdmin()`, and only calls `run()` if the check passes. Unauthorized callers receive an ephemeral error and `run()` is never invoked. Implement `run(interaction)`. Use `interaction.editReply()` in `run()` (not `reply()`).
+- **`AdminCommand`** — `childExecute()` sends an ephemeral acknowledgment, checks `authService.can(toActor(member), "scrim_admin")` (role → permission mappings live in core's `role_permissions` table), and only calls `run()` if the check passes. Unauthorized callers receive an ephemeral error and `run()` is never invoked. Implement `run(interaction)`. Use `interaction.editReply()` in `run()` (not `reply()`).
 - **`MemberCommand`** — no auth check. Implement `run(interaction)`. Must reply within 3 seconds — use `interaction.invisibleReply("Working on it...")` immediately, then `interaction.editReply()` or `interaction.followUp()`.
 
 The execution chain is a template method pattern:

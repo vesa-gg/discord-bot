@@ -56,9 +56,12 @@ describe("Get user", () => {
     getPlayerSpy = jest.spyOn(mockOverstatService, "getPlayerFromOverstatLink");
     getPlayerSpy.mockClear();
     jest
-      .spyOn(mockAuthService, "memberIsAdmin")
-      .mockImplementation((roleIds) =>
-        Promise.resolve(roleIds.includes("discord admin id")),
+      .spyOn(mockAuthService, "can")
+      .mockImplementation((actor, permission) =>
+        Promise.resolve(
+          permission === "scrim_admin" &&
+            actor.roleIds.includes("discord admin id"),
+        ),
       );
   });
 

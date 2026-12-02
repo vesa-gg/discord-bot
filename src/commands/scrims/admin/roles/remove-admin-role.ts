@@ -22,7 +22,7 @@ export class RemoveAdminRoleCommand extends AdminCommand {
     });
 
     try {
-      await this.authService.removeAdminRoles([role.id]);
+      await this.authService.revokePermission([role.id], "scrim_admin");
       await interaction.deleteReply();
       await interaction.followUp(`Scrim bot admin role <@&${role.id}> removed`);
     } catch (e) {

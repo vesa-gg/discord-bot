@@ -22,9 +22,16 @@ export class AddAdminRoleCommand extends AdminCommand {
     });
 
     try {
-      await this.authService.addAdminRoles([
-        { discordRoleId: role.id, roleName: role.name },
-      ]);
+      await this.authService.grantPermission(
+        [
+          {
+            discordRoleId: role.id,
+            roleName: role.name,
+            guildId: interaction.guild?.id ?? null,
+          },
+        ],
+        "scrim_admin",
+      );
       await interaction.deleteReply();
       await interaction.followUp(`Scrim bot admin role <@&${role.id}> added`);
     } catch (e) {

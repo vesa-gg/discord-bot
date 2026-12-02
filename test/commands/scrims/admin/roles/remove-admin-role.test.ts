@@ -6,7 +6,7 @@ import {
 } from "discord.js";
 import SpyInstance = jest.SpyInstance;
 import { CustomInteraction } from "../../../../../src/commands/interaction";
-import { AuthService } from "@vesa-gg/core";
+import { AuthService, Permission } from "@vesa-gg/core";
 import { RemoveAdminRoleCommand } from "../../../../../src/commands/scrims/admin/roles/remove-admin-role";
 import { AlertService } from "../../../../../src/services/alert";
 import { provideMagickalMock } from "../../../../mocks/magickal-mock";
@@ -16,7 +16,7 @@ describe("Remove admin role", () => {
 
   let removeAdminRoleSpy: SpyInstance<
     Promise<string[]>,
-    [roles: string[]],
+    [roleIds: string[], permission: Permission],
     string
   >;
   let editReplySpy: SpyInstance<
@@ -55,14 +55,17 @@ describe("Remove admin role", () => {
     editReplySpy.mockClear();
     followUpSpy = jest.spyOn(basicInteraction, "followUp");
     followUpSpy.mockClear();
-    removeAdminRoleSpy = jest.spyOn(mockAuthService, "removeAdminRoles");
+    removeAdminRoleSpy = jest.spyOn(mockAuthService, "revokePermission");
     removeAdminRoleSpy.mockClear();
   });
 
   it("Should add admin role", async () => {
     removeAdminRoleSpy.mockReturnValueOnce(Promise.resolve(["db id"]));
     await command.run(basicInteraction);
-    expect(removeAdminRoleSpy).toHaveBeenCalledWith(["discord role id"]);
+    expect(removeAdminRoleSpy).toHaveBeenCalledWith(
+      ["discord role id"],
+      "scrim_admin",
+    );
     expect(followUpSpy).toHaveBeenCalledWith(
       "Scrim bot admin role <@&discord role id> removed",
     );
