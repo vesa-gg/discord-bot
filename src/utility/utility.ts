@@ -2,6 +2,7 @@ import { Channel, ForumChannel, GuildMember } from "discord.js";
 import type { APIInteractionGuildMember } from "../../node_modules/discord-api-types/payloads/v10/_interactions/base.d.ts";
 import { ChannelType } from "discord-api-types/v10";
 import { Actor } from "@vesa-gg/core";
+import type { CustomInteraction } from "../commands/interaction";
 
 // NOTE: omitKey, OVERSTAT_LINK_CHANNEL_URL, buildOverstatWarningMessage, and
 // isJson moved to @vesa-gg/core (they had no discord.js coupling). Import
@@ -43,16 +44,15 @@ export function replaceScrimVariables(
     .replace(/\\n/g, "\n");
 }
 
-export function memberRoleIds(member: GuildMember): string[] {
-  return member.roles.cache.map((role) => role.id);
-}
-
-// Builds the transport-agnostic Actor that @vesa-gg/core services expect
-// from the GuildMember discord.js hands us.
-export function toActor(member: GuildMember): Actor {
+// Builds the transport-agnostic Actor that @vesa-gg/core services expect for
+// whoever ran this command. Takes the interaction, not a member, so a command
+// can't check permissions with another player's roles: interaction.member is
+// set by Discord from the invoking user.
+export function toActor(interaction: CustomInteraction): Actor {
+  const member = interaction.member;
   return {
     id: member.id,
     displayName: member.displayName,
-    roleIds: memberRoleIds(member),
+    roleIds: member.roles.cache.map((role) => role.id),
   };
 }

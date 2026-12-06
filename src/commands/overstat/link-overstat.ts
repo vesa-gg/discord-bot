@@ -39,10 +39,7 @@ export class LinkOverstatCommand extends MemberCommand {
     try {
       if (
         tryingToAssignSomeoneElse &&
-        !(await this.authService.can(
-          toActor(interaction.member),
-          "scrim_admin",
-        ))
+        !(await this.authService.can(toActor(interaction), "scrim_admin"))
       ) {
         await interaction.editReply(
           "Admin permissions not found for this user. You may only run this command for yourself.",

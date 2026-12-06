@@ -36,7 +36,7 @@ export class DropoutCommand extends MemberCommand {
 
     try {
       await this.rosterService.removeSignup(
-        toActor(interaction.member),
+        toActor(interaction),
         channelId as string,
         teamName as string,
       );

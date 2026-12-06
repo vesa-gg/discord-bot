@@ -49,7 +49,7 @@ export class ChangeTeamNameCommand extends MemberCommand {
 
     try {
       await this.rosterService.changeTeamName(
-        toActor(interaction.member),
+        toActor(interaction),
         interaction.channelId,
         oldName,
         newName,

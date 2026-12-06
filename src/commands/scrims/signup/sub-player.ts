@@ -54,7 +54,7 @@ export class SubPlayerCommand extends MemberCommand {
     let team: ScrimSignup;
     try {
       team = await this.rosterService.replaceTeammate(
-        toActor(interaction.member),
+        toActor(interaction),
         interaction.channelId,
         teamName,
         playerToRemove,

@@ -191,5 +191,47 @@ describe("Link overstat", () => {
         "Admin permissions not found for this user. You may only run this command for yourself.",
       );
     });
+
+    it("Should check the caller's roles, not those of the player being linked", async () => {
+      const canSpy = jest.spyOn(mockAuthService, "can");
+      canSpy.mockClear();
+      const memberInteraction = {
+        options: {
+          // The target is an admin; that must not authorize the caller.
+          getUser: () => ({
+            id: "discord admin id",
+            displayName: "admin",
+            roles: { cache: [{ id: "discord admin id" }] },
+          }),
+          getString: () => "overstat link",
+        },
+        user: { id: "discord command user id" },
+        member: {
+          id: "discord command user id",
+          displayName: "caller",
+          roles: { cache: [{ id: "discord member id" }] },
+        },
+        editReply: jest.fn(),
+        invisibleReply: jest.fn(),
+        followUp: jest.fn(),
+        deleteReply: jest.fn(),
+      } as unknown as CustomInteraction;
+      editReplySpy = jest.spyOn(memberInteraction, "editReply");
+      editReplySpy.mockClear();
+      linkOverstatSpy.mockClear();
+      await command.run(memberInteraction);
+      expect(canSpy).toHaveBeenCalledWith(
+        {
+          id: "discord command user id",
+          displayName: "caller",
+          roleIds: ["discord member id"],
+        },
+        "scrim_admin",
+      );
+      expect(linkOverstatSpy).not.toHaveBeenCalled();
+      expect(editReplySpy).toHaveBeenCalledWith(
+        "Admin permissions not found for this user. You may only run this command for yourself.",
+      );
+    });
   });
 });

@@ -310,9 +310,7 @@ export abstract class AdminCommand extends Command {
 
   async childExecute(interaction: CustomInteraction) {
     await interaction.invisibleReply("Checking if user is authorized");
-    if (
-      !(await this.authService.can(toActor(interaction.member), "scrim_admin"))
-    ) {
+    if (!(await this.authService.can(toActor(interaction), "scrim_admin"))) {
       await interaction.editReply("User calling command is not authorized");
       return;
     }

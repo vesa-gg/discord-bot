@@ -54,7 +54,7 @@ export class SignupCommand extends MemberCommand {
       signup = await this.signupService.addTeam(
         channelId as string,
         teamName,
-        toActor(signupPlayer),
+        toActor(interaction),
         [player1, player2, player3],
       );
       await interaction.followUp(
