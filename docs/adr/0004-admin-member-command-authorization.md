@@ -16,7 +16,7 @@ Option 1 means authorization is opt-in: a developer writing a new admin command 
 
 Two abstract subclasses of `Command` enforce the authorization boundary:
 
-- **`AdminCommand`**: `childExecute()` sends an ephemeral acknowledgment, checks `authService.can(toActor(member), "scrim_admin")` (originally `memberIsAdmin()`), and only calls `run()` if the check passes. Unauthorized callers receive an ephemeral error and `run()` is never invoked.
+- **`AdminCommand`**: `childExecute()` sends an ephemeral acknowledgment, checks `authService.can(toActor(interaction), "scrim_admin")` (originally `memberIsAdmin()`), and only calls `run()` if the check passes. Unauthorized callers receive an ephemeral error and `run()` is never invoked.
 - **`MemberCommand`**: `childExecute()` calls `run()` directly with no auth check.
 
 A command's authorization level is determined entirely by which class it extends. There is no flag to set, no check to add in `run()`.
