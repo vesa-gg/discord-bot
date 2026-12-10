@@ -40,6 +40,8 @@ docs/
   adr/            # Architecture Decision Records (ADR-0001 through ADR-0011)
   league-data-repository-refactor.md  # Planned refactor: decouple LeagueService from Sheets (complete)
   league-staff-db-roadmap.md          # Roadmap for full staff management via Nhost (scoring, divisions, adjustments)
+
+nhost/            # DEPRECATED: stale copy of the Nhost project. Don't run it or edit it; the real one is core's nhost/. Will be deleted.
 ```
 
 ---
@@ -234,12 +236,20 @@ Use `jest.mock("../../src/config", ...)` at the top of test files that reference
 ## Deployment
 
 - **Local dev**: `npm run build && npm run start` (or `npm run start:watch` for hot reload)
-- **Local DB**: `npm run nhost` to start Nhost locally via Docker
+- **Local DB**: needs a clone of [`vesa-gg/core`](https://github.com/vesa-gg/core). Run `npm run nhost` **in core** (Nhost via Docker, with seeds). This repo's `nhost/` is deprecated and its schema is stale, and `npm run nhost` here only prints a pointer to core. See README "Test commands on a server".
 - **Deploy commands**: `npm run deploy-commands` (dev) or `npm run deploy-commands:prod`
-- **Production**: Push/merge to `main` → Heroku auto-deploys via the `Procfile`
+- **Production**: Push/merge to `main` → Heroku auto-deploys via the `Procfile`. A bot deploy never changes the database.
 - Build output goes to `dist/` (TypeScript → JavaScript)
 
 Test new or modified commands on a private Discord server before merging to `main`.
+
+### Database changes
+
+Schema, Hasura metadata and permission changes live only in core's `nhost/` (migrations + metadata). Never add them here, and never edit the production Nhost dashboard: deploys overwrite it.
+
+- **Merging to core's `main` deploys the migration to production Nhost** (Nhost Git integration) and tags a core release. The bot picks up code that uses the change only when its pinned `github:vesa-gg/core#vX.Y.Z` is bumped.
+- So production runs the new schema with the old pinned bot code for a while. Schema changes must be backward compatible: add first, bump the bot, and drop old columns or tables only in a later core PR.
+- A bot PR that relies on a new table or column must not merge before the core PR containing its migration has merged.
 
 ---
 
@@ -261,7 +271,7 @@ Test new or modified commands on a private Discord server before merging to `mai
 - `AdminCommand` already sends an initial invisible reply during auth check, so `run()` should use `editReply()` not `reply()`.
 - The scrim guild and league guild are **separate Discord servers** with separate guild IDs.
 - `lobbySize` is 20 in prod, 1–3 in dev (set in config).
-- When adding a new DB table, add it to the `DbTable` enum in core's `src/db/types.ts`.
+- When adding a new DB table, add its migration and metadata to core's `nhost/` and add it to the `DbTable` enum in core's `src/db/types.ts`. Nothing DB-related goes in this repo's deprecated `nhost/`.
 - `insertPlayers` de-duplicates by `discordId` before inserting — safe to call with overlapping player lists.
 - HuggingFace uploads are best-effort: errors are caught and logged but don't fail the operation.
 - The `@ts-expect-error` in `logInteraction` (dynamic Discord getter call by method name string) is intentional — leave it.

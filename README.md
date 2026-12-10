@@ -83,15 +83,22 @@ The `main` branch of [vesa-gg/discord-bot](https://github.com/vesa-gg/discord-bo
 
 ### Test commands on a server
 
-We need to install nhost to get a local version of the db up and running (so when you test it doesn't connect to prod db)
+You need a local copy of the database so testing doesn't touch prod. **The local backend runs from the [`vesa-gg/core`](https://github.com/vesa-gg/core) repo, not this one.** Core owns the Nhost project (schema migrations, Hasura metadata, seeds), so you need core cloned to test the bot against a local DB.
 
-Refer to the [official nhost documentation](https://github.com/nhost/nhost/tree/main/cli) before executing the steps below, but it should look something like
-* `sudo curl -L https://raw.githubusercontent.com/nhost/nhost/main/cli/get.sh | bash`
-* make sure to also have docker installed
+> This repo's `nhost/` directory is **deprecated**. Don't run it or edit it: its schema is out of date (for example, it has no `role_permissions` table, so every admin command fails against it). It will be deleted. `npm run nhost` here now just tells you to use core.
 
-Start nhost by running the `npm run nhost` command, you can then navigate to the dashboard link the command gives you to see that its running correctly
+1. Install the [Nhost CLI](https://github.com/nhost/nhost/tree/main/cli) (something like `sudo curl -L https://raw.githubusercontent.com/nhost/nhost/main/cli/get.sh | bash`) and Docker.
+2. Clone core next to this repo and start the backend from there:
+   ```sh
+   git clone https://github.com/vesa-gg/core.git
+   cd core
+   npm install
+   npm run nhost   # nhost up --apply-seeds
+   ```
+   Open the dashboard link it prints to check it's running.
+3. Core's seeds include a sample league season, some static values, and the VESA `Scrim admin` role with the `scrim_admin` permission. Your test server's roles and channels aren't seeded: add them in the local Hasura console (see the checklist below).
 
-> The Nhost project is moving to [`vesa-gg/core`](https://github.com/vesa-gg/core) (`core/nhost/`, pulled from production). Until that lands on core's `main`, this repo's `nhost/` still works; afterwards, run `npm run nhost` from `core` instead. This repo's `nhost/` gets removed in the migration's cleanup step.
+The bot always runs against the core version pinned in `package.json`. Run core's `main` (or that tag) locally, so the local schema matches the code the bot uses.
 
 **Local nhost DNS setup (required once per machine)**
 
@@ -115,7 +122,7 @@ Then reload your shell (`source ~/.zshrc`) and restart nhost.
 
 You'll also need to either create a new discord bot, or ask me (TheHeuman) for my test bot credentials and then input those in the dev section of the config file
 
-Before merge to main, test your new or updated commands on a private discord server, update your config.json file dev property with that servers discord info and insert necessary data into nhost (a `role_permissions` row granting `scrim_admin` to your test admin role, and static_key_values.signup_channel).
+Before merge to main, test your new or updated commands on a private discord server, update your config.json file dev property with that servers discord info and insert necessary data into your local nhost from core (a `role_permissions` row granting `scrim_admin` to your test admin role, and static_key_values.signup_channel).
 
 Deploy commands to your private server by first building `npm run build` and the deploying the commands `npm run deploy-commands`
 
@@ -128,6 +135,18 @@ After merge to main heroku will automatically start a new build. This build cons
 * Then runs `npm install` and `npm run build` automatically,
 * Then runs the worker specified in the `Procfile`
 * Finally it runs the release task in the same Procfile to deploy the commands.
+
+A bot deploy never changes the database.
+
+### Database changes
+
+All schema, permission and Hasura metadata changes go in **core** (`core/nhost/`), never in this repo:
+
+1. Make the change in your local Hasura console (core's `npm run nhost`), so it's saved as migration/metadata files in core. Never edit the production Nhost dashboard: the next deploy overwrites it.
+2. Open a PR in core. **Merging to core's `main` deploys the migration to production Nhost** (Nhost Git integration) and tags a new core release.
+3. Bump the pinned `github:vesa-gg/core#vX.Y.Z` in this repo's `package.json` to pick up code that uses the change, then merge here to deploy the bot.
+
+Between steps 2 and 3, production runs the new schema with the old bot code. So schema changes must be backward compatible: add first, move the bot over, and drop old columns or tables only in a later core PR once no pinned consumer uses them. See core's `vesa-backend-migration-plan.md` §3 for details.
 
 ## Install on discord server:
 
