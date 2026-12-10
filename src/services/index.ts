@@ -11,6 +11,8 @@ import {
   HuggingFaceService,
   LeagueService,
   LeagueSheetRepository,
+  GoogleSheetsClient,
+  ServiceAccountCredentials,
   LeagueDbRepository,
   MirrorLeagueRepository,
   MmrService,
@@ -19,6 +21,7 @@ import { DiscordService } from "./discord";
 import { client } from "../Client";
 import { AlertService } from "./alert";
 import { appConfig } from "../config";
+import { readFile } from "node:fs/promises";
 
 // This file creates all the singleton services.
 //
@@ -48,7 +51,16 @@ export const scrimService = new ScrimService(
   huggingFaceService,
   alertService,
 );
-const leagueSheetRepository = new LeagueSheetRepository(nhostDb);
+// Core's Sheets client takes credentials instead of reading a key file, so
+// load the same service-account-key.json googleapis used to read. It's loaded
+// on first use, so startup and tests don't need the file.
+const sheetsClient = new GoogleSheetsClient(
+  async () =>
+    JSON.parse(
+      await readFile("service-account-key.json", "utf8"),
+    ) as ServiceAccountCredentials,
+);
+const leagueSheetRepository = new LeagueSheetRepository(nhostDb, sheetsClient);
 const leagueDbRepository = new LeagueDbRepository(nhostDb, overstatService);
 const mirrorLeagueRepository = new MirrorLeagueRepository(
   leagueSheetRepository,
