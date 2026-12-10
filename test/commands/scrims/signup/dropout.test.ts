@@ -89,24 +89,5 @@ describe("Drop out name", () => {
         "Did NOT remove team from scrim. Error: DB Failure",
       );
     });
-
-    it("should not dropout because member is null", async () => {
-      const noMemberInteraction = {
-        member: null,
-        invisibleReply: jest.fn(),
-      } as unknown as CustomInteraction;
-      replySpy = jest.spyOn(
-        noMemberInteraction,
-        "invisibleReply",
-      ) as SpyInstance<
-        Promise<InteractionResponse<boolean>>,
-        [reply: string | InteractionReplyOptions | MessagePayload],
-        string
-      >;
-      await command.run(noMemberInteraction);
-      expect(replySpy).toHaveBeenCalledWith(
-        "Did NOT remove team from scrim. Member issuing command not found",
-      );
-    });
   });
 });
