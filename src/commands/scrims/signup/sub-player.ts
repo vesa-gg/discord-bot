@@ -8,7 +8,6 @@ import {
   ScrimSignup,
 } from "@vesa-gg/core";
 import { AlertService } from "../../../services/alert";
-import { isGuildMember } from "../../../utility/utility";
 
 export class SubPlayerCommand extends MemberCommand {
   inputNames = {
@@ -30,13 +29,6 @@ export class SubPlayerCommand extends MemberCommand {
   }
 
   async run(interaction: CustomInteraction) {
-    if (!isGuildMember(interaction.member)) {
-      interaction.invisibleReply(
-        "Sub not made. Member using the command not found",
-      );
-      return;
-    }
-
     const teamName = interaction.options.getString(
       this.inputNames.teamName,
       true,

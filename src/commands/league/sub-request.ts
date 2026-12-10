@@ -1,6 +1,5 @@
 import { MemberCommand } from "../command";
 import { CustomInteraction } from "../interaction";
-import { isGuildMember } from "../../utility/utility";
 import {
   OverstatService,
   VesaDivision,
@@ -179,13 +178,6 @@ export class LeagueSubRequestCommand extends MemberCommand {
 
     const additionalComments =
       interaction.options.getString(this.inputNames.additionalComments) ?? "";
-
-    if (!isGuildMember(requestedByMember)) {
-      await interaction.invisibleReply(
-        "Sub request not made. Request initiated by member that cannot be found. Contact admin",
-      );
-      return;
-    }
 
     await interaction.deferReply();
 

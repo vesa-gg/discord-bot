@@ -1,5 +1,4 @@
 import { toActor } from "../../../utility/utility";
-import { isGuildMember } from "../../../utility/utility";
 import { MemberCommand } from "../../command";
 import { CustomInteraction } from "../../interaction";
 import { RosterService } from "@vesa-gg/core";
@@ -22,13 +21,6 @@ export class DropoutCommand extends MemberCommand {
   }
 
   async run(interaction: CustomInteraction) {
-    if (!isGuildMember(interaction.member)) {
-      interaction.invisibleReply(
-        "Did NOT remove team from scrim. Member issuing command not found",
-      );
-      return;
-    }
-
     const channelId = interaction.channelId;
     const teamName = interaction.options.getString(this.inputNames.teamName);
 

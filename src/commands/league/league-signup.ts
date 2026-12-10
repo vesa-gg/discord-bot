@@ -1,6 +1,5 @@
 import { MemberCommand } from "../command";
 import { CustomInteraction } from "../interaction";
-import { isGuildMember } from "../../utility/utility";
 import {
   OverstatService,
   LeagueService,
@@ -207,13 +206,6 @@ export class LeagueSignupCommand extends MemberCommand {
       await interaction.invisibleReply(
         `Team not signed up. One or more of the overstat links provided are not valid. Write "None" if the player does not have one.\n` +
           e,
-      );
-      return;
-    }
-
-    if (!isGuildMember(signupPlayer)) {
-      await interaction.invisibleReply(
-        "Team not signed up. Signup initiated by member that cannot be found. Contact admin",
       );
       return;
     }
