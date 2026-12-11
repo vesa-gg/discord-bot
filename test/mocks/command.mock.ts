@@ -8,6 +8,7 @@ export class MockAdminCommand extends AdminCommand {
     super(
       alertService,
       authService,
+      "scrim_admin",
       "mockcommand",
       "fake command to test abstract class",
     );

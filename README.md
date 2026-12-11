@@ -96,7 +96,7 @@ You need a local copy of the database so testing doesn't touch prod. **The local
    npm run nhost   # nhost up --apply-seeds
    ```
    Open the dashboard link it prints to check it's running.
-3. Core's seeds include a sample league season, some static values, and the VESA `Scrim admin` role with the `scrim_admin` permission. Your test server's roles and channels aren't seeded: add them in the local Hasura console (see the checklist below).
+3. Core's seeds include a sample league season, some static values, and the VESA `Scrim admin` role with every permission. Your test server's roles and channels aren't seeded: add them in the local Hasura console (see the checklist below).
 
 The bot always runs against the core version pinned in `package.json`. Run core's `main` (or that tag) locally, so the local schema matches the code the bot uses.
 
@@ -122,7 +122,7 @@ Then reload your shell (`source ~/.zshrc`) and restart nhost.
 
 You'll also need to either create a new discord bot, or ask me (TheHeuman) for my test bot credentials and then input those in the dev section of the config file
 
-Before merge to main, test your new or updated commands on a private discord server, update your config.json file dev property with that servers discord info and insert necessary data into your local nhost from core (a `role_permissions` row granting `scrim_admin` to your test admin role, and static_key_values.signup_channel).
+Before merge to main, test your new or updated commands on a private discord server, update your config.json file dev property with that servers discord info and insert necessary data into your local nhost from core (`role_permissions` rows granting your test admin role the permissions your commands need, and static_key_values.signup_channel).
 
 Deploy commands to your private server by first building `npm run build` and the deploying the commands `npm run deploy-commands`
 

@@ -16,6 +16,7 @@ export class GetUserCommand extends AdminCommand {
     super(
       alertService,
       authService,
+      "manage_player_links",
       "get-user",
       "Returns the player (if exists) for a given overstat link",
     );

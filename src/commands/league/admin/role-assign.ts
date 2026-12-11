@@ -13,6 +13,7 @@ export class RoleAssignmentCommand extends AdminCommand {
     super(
       alertService,
       authService,
+      "league_admin",
       "role-assign",
       "Assign a role to a list of user id's",
     );

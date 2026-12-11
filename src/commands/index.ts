@@ -3,8 +3,9 @@ import { AddPrioCommand } from "./scrims/admin/prio/add-prio";
 import { PingCommand } from "./utility/ping";
 import { UserCommand } from "./utility/user";
 import { ExpungePrioCommand } from "./scrims/admin/prio/expunge-prio";
-import { AddAdminRoleCommand } from "./scrims/admin/roles/add-admin-role";
-import { RemoveAdminRoleCommand } from "./scrims/admin/roles/remove-admin-role";
+import { GrantPermissionCommand } from "./permissions/grant-permission";
+import { RevokePermissionCommand } from "./permissions/revoke-permission";
+import { ListPermissionsCommand } from "./permissions/list-permissions";
 import { CloseScrimCommand } from "./scrims/admin/scrim-crud/close-scrim";
 import { CreateScrimCommand } from "./scrims/admin/scrim-crud/create-scrim";
 import { GetSignupsCommand } from "./scrims/admin/scrim-crud/get-signups";
@@ -43,8 +44,9 @@ export const commonCommands: Command[] = [
   new PingCommand(alertService),
   new UserCommand(alertService),
 
-  new AddAdminRoleCommand(alertService, authService),
-  new RemoveAdminRoleCommand(alertService, authService),
+  new GrantPermissionCommand(alertService, authService),
+  new RevokePermissionCommand(alertService, authService),
+  new ListPermissionsCommand(alertService, authService),
 
   new LinkOverstatCommand(alertService, overstatService),
   new GetOverstatCommand(alertService, overstatService),

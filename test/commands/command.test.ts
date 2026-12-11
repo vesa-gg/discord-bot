@@ -143,7 +143,7 @@ describe("abstract command", () => {
       editReplySpy = jest.spyOn(unAuthorizedMemberInteraction, "editReply");
       await adminCommand.execute(unAuthorizedMemberInteraction);
       expect(editReplySpy).toHaveBeenCalledWith(
-        "User calling command is not authorized",
+        "You need the scrim_admin permission to run this command",
       );
       expect(runSpy).not.toHaveBeenCalled();
     });

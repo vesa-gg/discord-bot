@@ -15,7 +15,7 @@
 - Add your command to the command array in src/commands/index.ts
 - Each command must extend the AdminCommand or MemberCommand class which provides some useful abstractions and methods to implement
 - in your constructor
-  - inject services you intend to use (authService is required if AdminCommand)
+  - inject services you intend to use (authService and the required permission are required if AdminCommand)
   - call the super constructor with your name and description
   - add all the inputs necessary for your command by using the applicable parent methods or by adding new parent methods where necessary
     - required inputs must be added first
@@ -37,7 +37,7 @@ export class NameOfYourCommand extends AdminCommand {
   };
 
   constructor(authService: AuthService, private service: ServiceToInject) {
-    super(authService, "command-name", "command description");
+    super(alertService, authService, "scrim_admin", "command-name", "command description");
     this.addUserInput(this.inputNames.user, "Input a user", optionalRequiredBoolean);
     this.addStringInput(this.inputNames.string, "Input a string");
     this.addNumberInput(

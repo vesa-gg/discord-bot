@@ -13,6 +13,7 @@ export class ExpungePrioCommand extends AdminCommand {
     super(
       alertService,
       authService,
+      "scrim_admin",
       "expunge-prio",
       "Removes a prio entry for up to three players",
     );

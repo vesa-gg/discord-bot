@@ -52,7 +52,7 @@ nhost/            # DEPRECATED: stale copy of the Nhost project. Don't run it or
 
 All commands extend one of two abstract classes — never `Command` directly:
 
-- **`AdminCommand`** — `childExecute()` sends an ephemeral acknowledgment, checks `authService.can(toActor(interaction), "scrim_admin")` (role → permission mappings live in core's `role_permissions` table), and only calls `run()` if the check passes. Unauthorized callers receive an ephemeral error and `run()` is never invoked. Implement `run(interaction)`. Use `interaction.editReply()` in `run()` (not `reply()`).
+- **`AdminCommand`** — `childExecute()` sends an ephemeral acknowledgment, checks `authService.can(toActor(interaction), this.permission)` for the permission passed to its constructor (e.g. `"scrim_admin"`, `"manage_signups"`; see core's `PERMISSIONS`) (role → permission mappings live in core's `role_permissions` table), and only calls `run()` if the check passes. Unauthorized callers receive an ephemeral error and `run()` is never invoked. Implement `run(interaction)`. Use `interaction.editReply()` in `run()` (not `reply()`).
 - **`MemberCommand`** — no auth check. Implement `run(interaction)`. Must reply within 3 seconds — use `interaction.invisibleReply("Working on it...")` immediately, then `interaction.editReply()` or `interaction.followUp()`.
 
 The execution chain is a template method pattern:
@@ -67,7 +67,7 @@ Unhandled errors in `execute()` are caught, reported to `AlertService`, and surf
 All commands receive `alertService` as their **first** constructor argument, before `authService` or any domain services:
 ```ts
 constructor(alertService: AlertService, authService: AuthService, private myService: MyService) {
-  super(alertService, authService, "my-command", "Does a thing");
+  super(alertService, authService, "scrim_admin", "my-command", "Does a thing");
 }
 ```
 
@@ -116,7 +116,7 @@ export class MyCommand extends AdminCommand {
   inputNames = { target: "target" };
 
   constructor(alertService: AlertService, authService: AuthService, private myService: MyService) {
-    super(alertService, authService, "my-command", "Does a thing");
+    super(alertService, authService, "scrim_admin", "my-command", "Does a thing");
     this.addUserInput(this.inputNames.target, "The target user", true);
   }
 

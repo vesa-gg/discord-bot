@@ -13,6 +13,7 @@ export class ExpungeBanCommand extends AdminCommand {
     super(
       alertService,
       authService,
+      "scrim_admin",
       "expunge-ban",
       "Removes a ban entry for up to three players",
     );

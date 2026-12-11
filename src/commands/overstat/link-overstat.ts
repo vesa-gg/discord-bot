@@ -41,7 +41,7 @@ export class LinkOverstatCommand extends MemberCommand {
     } catch (error) {
       if (error instanceof UnauthorizedError) {
         await interaction.editReply(
-          "Admin permissions not found for this user. You may only run this command for yourself.",
+          "You need the manage_player_links permission to run this for another player. You may only run this command for yourself.",
         );
         return;
       }

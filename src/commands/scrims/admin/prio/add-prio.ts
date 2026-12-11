@@ -23,6 +23,7 @@ export class AddPrioCommand extends AdminCommand {
     super(
       alertService,
       authService,
+      "scrim_admin",
       "add-prio",
       "Adds a prio entry for up to three players",
     );
