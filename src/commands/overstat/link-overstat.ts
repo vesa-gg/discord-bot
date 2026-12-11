@@ -1,7 +1,7 @@
-import { memberRoleIds } from "../../utility/utility";
+import { toActor } from "../../utility/utility";
 import { MemberCommand } from "../command";
 import { CustomInteraction } from "../interaction";
-import { OverstatService, AuthService } from "@vesa-gg/core";
+import { OverstatService, UnauthorizedError } from "@vesa-gg/core";
 import { AlertService } from "../../services/alert";
 
 export class LinkOverstatCommand extends MemberCommand {
@@ -12,7 +12,6 @@ export class LinkOverstatCommand extends MemberCommand {
 
   constructor(
     alertService: AlertService,
-    private authService: AuthService,
     private overstatService: OverstatService,
   ) {
     super(
@@ -27,34 +26,25 @@ export class LinkOverstatCommand extends MemberCommand {
   }
 
   async run(interaction: CustomInteraction) {
-    const commandUser = interaction.user;
     const link = interaction.options.getString(this.inputNames.overstat, true);
     const otherPlayer = interaction.options.getUser(this.inputNames.player);
     await interaction.invisibleReply("Fetched all input, working on request");
 
-    const tryingToAssignSomeoneElse = otherPlayer?.id
-      ? otherPlayer.id !== commandUser.id
-      : false;
-
     try {
-      if (
-        tryingToAssignSomeoneElse &&
-        !(await this.authService.memberIsAdmin(
-          memberRoleIds(interaction.member),
-        ))
-      ) {
+      const player = await this.overstatService.linkOverstat(
+        toActor(interaction),
+        link,
+        otherPlayer,
+      );
+      await interaction.deleteReply();
+      await interaction.followUp(`<@${player.id}>'s overstat set to ${link}`);
+    } catch (error) {
+      if (error instanceof UnauthorizedError) {
         await interaction.editReply(
           "Admin permissions not found for this user. You may only run this command for yourself.",
         );
         return;
       }
-
-      const player = otherPlayer === null ? commandUser : otherPlayer;
-
-      await this.overstatService.addPlayerOverstatLink(player, link);
-      await interaction.deleteReply();
-      await interaction.followUp(`<@${player.id}>'s overstat set to ${link}`);
-    } catch (error) {
       await interaction.editReply("Overstat not linked. " + error);
       return;
     }

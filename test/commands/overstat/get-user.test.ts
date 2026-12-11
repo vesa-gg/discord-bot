@@ -8,15 +8,13 @@ import { CustomInteraction } from "../../../src/commands/interaction";
 import { AlertService } from "../../../src/services/alert";
 import { GetUserCommand } from "../../../src/commands/overstat/get-user";
 import { provideMagickalMock } from "../../mocks/magickal-mock";
-import { OverstatService, AuthService, Player } from "@vesa-gg/core";
+import { OverstatService, AuthService } from "@vesa-gg/core";
 
 describe("Get user", () => {
   let basicInteraction: CustomInteraction;
 
-  let getPlayerSpy: SpyInstance<
-    Promise<Player | undefined>,
-    [overstatLink: string],
-    string
+  let getPlayerSpy: jest.SpiedFunction<
+    OverstatService["getPlayerFromOverstatLink"]
   >;
   let editReplySpy: SpyInstance<
     Promise<Message<boolean>>,
@@ -56,9 +54,12 @@ describe("Get user", () => {
     getPlayerSpy = jest.spyOn(mockOverstatService, "getPlayerFromOverstatLink");
     getPlayerSpy.mockClear();
     jest
-      .spyOn(mockAuthService, "memberIsAdmin")
-      .mockImplementation((roleIds) =>
-        Promise.resolve(roleIds.includes("discord admin id")),
+      .spyOn(mockAuthService, "can")
+      .mockImplementation((actor, permission) =>
+        Promise.resolve(
+          permission === "scrim_admin" &&
+            actor.roleIds.includes("discord admin id"),
+        ),
       );
   });
 
@@ -73,6 +74,7 @@ describe("Get user", () => {
     );
     await command.run(basicInteraction);
     expect(getPlayerSpy).toHaveBeenCalledWith(
+      expect.anything(),
       "https://overstat.gg/player/12345/overview",
     );
     expect(editReplySpy).toHaveBeenCalledWith(
@@ -84,6 +86,7 @@ describe("Get user", () => {
     getPlayerSpy.mockReturnValueOnce(Promise.resolve(undefined));
     await command.run(basicInteraction);
     expect(getPlayerSpy).toHaveBeenCalledWith(
+      expect.anything(),
       "https://overstat.gg/player/12345/overview",
     );
     expect(editReplySpy).toHaveBeenCalledWith(

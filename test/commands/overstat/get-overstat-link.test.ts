@@ -1,168 +1,102 @@
-import {
-  InteractionEditReplyOptions,
-  Message,
-  MessagePayload,
-} from "discord.js";
-import SpyInstance = jest.SpyInstance;
 import { CustomInteraction } from "../../../src/commands/interaction";
-import { OverstatService, AuthService } from "@vesa-gg/core";
-import { AlertService } from "../../../src/services/alert";
 import { GetOverstatCommand } from "../../../src/commands/overstat/get-overstat";
+import { OverstatService, UnauthorizedError } from "@vesa-gg/core";
+import { AlertService } from "../../../src/services/alert";
 import { provideMagickalMock } from "../../mocks/magickal-mock";
 
+// Who may look up whom is decided in core (OverstatService.getOverstatLink);
+// these tests cover what the command passes in and how it reports it.
 describe("Get overstat", () => {
-  let basicInteraction: CustomInteraction;
-
-  let getOverstatSpy: jest.SpiedFunction<OverstatService["getPlayerOverstat"]>;
-  let editReplySpy: SpyInstance<
-    Promise<Message<boolean>>,
-    [reply: string | InteractionEditReplyOptions | MessagePayload],
-    string
-  >;
-
-  const mockAuthService = provideMagickalMock(AuthService);
   const mockOverstatService = provideMagickalMock(OverstatService);
-
+  let getOverstatSpy: jest.SpiedFunction<OverstatService["getOverstatLink"]>;
   let command: GetOverstatCommand;
+
+  const caller = {
+    id: "discord command user id",
+    displayName: "caller",
+    roles: { cache: [{ id: "member role" }] },
+  };
+  const otherPlayer = { id: "other player id", displayName: "other" };
+
+  const interactionWith = (player: typeof otherPlayer | null) =>
+    ({
+      options: { getUser: () => player },
+      user: { id: caller.id },
+      member: caller,
+      invisibleReply: jest.fn(),
+      editReply: jest.fn(),
+    }) as unknown as CustomInteraction;
 
   beforeAll(() => {
     command = new GetOverstatCommand(
       provideMagickalMock(AlertService),
-      mockAuthService,
       mockOverstatService,
     );
-
-    basicInteraction = {
-      options: {
-        getUser: () => null,
-      },
-      user: { id: "discord command user id" },
-      member: {
-        id: "discord member id",
-        roles: { cache: [{ id: "discord member id" }] },
-      },
-      editReply: jest.fn(),
-      invisibleReply: jest.fn(),
-    } as unknown as CustomInteraction;
   });
 
   beforeEach(() => {
-    editReplySpy = jest.spyOn(basicInteraction, "editReply");
-    editReplySpy.mockClear();
-    getOverstatSpy = jest.spyOn(mockOverstatService, "getPlayerOverstat");
-    getOverstatSpy.mockClear();
-    jest
-      .spyOn(mockAuthService, "memberIsAdmin")
-      .mockImplementation((roleIds) =>
-        Promise.resolve(roleIds.includes("discord admin id")),
-      );
+    getOverstatSpy = jest.spyOn(mockOverstatService, "getOverstatLink");
+    getOverstatSpy.mockReset();
   });
 
-  it("Should get overstat id for a normal member", async () => {
-    getOverstatSpy.mockReturnValueOnce(Promise.resolve("overstat link"));
-    await command.run(basicInteraction);
-    expect(getOverstatSpy).toHaveBeenCalledWith({
-      id: "discord command user id",
+  it("Should get the caller's own overstat when no player is given", async () => {
+    getOverstatSpy.mockResolvedValueOnce({
+      player: { id: caller.id, displayName: "caller" },
+      link: "overstat link",
     });
-    expect(editReplySpy).toHaveBeenCalledWith(
+    const interaction = interactionWith(null);
+
+    await command.run(interaction);
+
+    expect(getOverstatSpy).toHaveBeenCalledWith(
+      { id: caller.id, displayName: "caller", roleIds: ["member role"] },
+      null,
+    );
+    expect(interaction.editReply).toHaveBeenCalledWith(
       "<@discord command user id>'s overstat is overstat link",
     );
   });
 
-  it("Should get overstat for normal member if the user they send is themselves", async () => {
-    const selfInteraction = {
-      options: {
-        getUser: () => ({
-          id: "discord command user id",
-          displayName: "display name",
-        }),
-      },
-      user: { id: "discord command user id" },
-      member: {
-        id: "discord command user id",
-        roles: { cache: [{ id: "discord command user id" }] },
-      },
-      invisibleReply: jest.fn(),
-      editReply: jest.fn(),
-    } as unknown as CustomInteraction;
-
-    editReplySpy = jest.spyOn(selfInteraction, "editReply");
-    editReplySpy.mockClear();
-    getOverstatSpy.mockReturnValueOnce(Promise.resolve("overstat link"));
-    await command.run(selfInteraction);
-    expect(getOverstatSpy).toHaveBeenCalledWith({
-      displayName: "display name",
-      id: "discord command user id",
+  it("Should pass another player through to core", async () => {
+    getOverstatSpy.mockResolvedValueOnce({
+      player: otherPlayer,
+      link: "overstat link",
     });
-    expect(editReplySpy).toHaveBeenCalledWith(
-      "<@discord command user id>'s overstat is overstat link",
+    const interaction = interactionWith(otherPlayer);
+
+    await command.run(interaction);
+
+    expect(getOverstatSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ id: caller.id }),
+      otherPlayer,
     );
-  });
-
-  it("Should get overstat id to a member when admin using command", async () => {
-    const adminInteraction = {
-      options: {
-        getUser: () => ({
-          id: "discord getUser id",
-          displayName: "display name",
-        }),
-      },
-      user: { id: "discord command user id" },
-      member: {
-        id: "discord admin id",
-        roles: { cache: [{ id: "discord admin id" }] },
-      },
-      invisibleReply: jest.fn(),
-      editReply: jest.fn(),
-    } as unknown as CustomInteraction;
-
-    editReplySpy = jest.spyOn(adminInteraction, "editReply");
-    editReplySpy.mockClear();
-    getOverstatSpy.mockReturnValueOnce(Promise.resolve("overstat link"));
-    await command.run(adminInteraction);
-    expect(getOverstatSpy).toHaveBeenCalledWith({
-      id: "discord getUser id",
-      displayName: "display name",
-    });
-    expect(editReplySpy).toHaveBeenCalledWith(
-      "<@discord getUser id>'s overstat is overstat link",
+    expect(interaction.editReply).toHaveBeenCalledWith(
+      "<@other player id>'s overstat is overstat link",
     );
   });
 
   describe("Errors", () => {
-    it("Should reply with an error if overstat service fails", async () => {
-      getOverstatSpy.mockImplementationOnce(() => {
-        throw Error("The database fell asleep");
-      });
+    it("Should explain when core says the caller can't look up someone else", async () => {
+      getOverstatSpy.mockRejectedValueOnce(
+        new UnauthorizedError("scrim_admin"),
+      );
+      const interaction = interactionWith(otherPlayer);
 
-      await command.run(basicInteraction);
-      expect(editReplySpy).toHaveBeenCalledWith(
-        "Could not fetch overstat. Error: The database fell asleep",
+      await command.run(interaction);
+
+      expect(interaction.editReply).toHaveBeenCalledWith(
+        "Admin permissions not found for this user. You may only run this command for yourself.",
       );
     });
 
-    it("Should reply with an error if normal member tries to get link of someone else", async () => {
-      const memberInteraction = {
-        options: {
-          getUser: () => ({
-            id: "discord getUser id",
-            displayName: "display name",
-          }),
-          getString: () => "overstat link",
-        },
-        user: { id: "discord command user id" },
-        member: {
-          id: "discord member id",
-          roles: { cache: [{ id: "discord member id" }] },
-        },
-        editReply: jest.fn(),
-        invisibleReply: jest.fn(),
-      } as unknown as CustomInteraction;
-      editReplySpy = jest.spyOn(memberInteraction, "editReply");
-      editReplySpy.mockClear();
-      await command.run(memberInteraction);
-      expect(editReplySpy).toHaveBeenCalledWith(
-        "Admin permissions not found for this user. You may only run this command for yourself.",
+    it("Should reply with an error if overstat service fails", async () => {
+      getOverstatSpy.mockRejectedValueOnce(Error("The database fell asleep"));
+      const interaction = interactionWith(null);
+
+      await command.run(interaction);
+
+      expect(interaction.editReply).toHaveBeenCalledWith(
+        "Could not fetch overstat. Error: The database fell asleep",
       );
     });
   });

@@ -1,355 +1,187 @@
-import {
-  GuildMember,
-  InteractionReplyOptions,
-  InteractionResponse,
-  Message,
-  MessagePayload,
-  User,
-} from "discord.js";
-import SpyInstance = jest.SpyInstance;
+import { GuildMember, User } from "discord.js";
 import { CustomInteraction } from "../../../src/commands/interaction";
 import { RosterChangeCommand } from "../../../src/commands/league/roster-change";
 import {
   getPlayerOverstatUrl,
-  OverstatService,
   LeagueService,
-  DB,
   StaticValueService,
 } from "@vesa-gg/core";
 import { AlertService } from "../../../src/services/alert";
 import { provideMagickalMock } from "../../mocks/magickal-mock";
 
+// Core owns the league rules and overstat links; these tests mock core and
+// only check what the bot sends it and how the bot replies.
 describe("Roster change", () => {
-  let basicInteraction: CustomInteraction;
-  let followUpSpy: SpyInstance<
-    Promise<Message<boolean>>,
-    [reply: string | InteractionReplyOptions | MessagePayload],
-    string
-  >;
-  let invisibleReplySpy: SpyInstance<
-    Promise<InteractionResponse<boolean>>,
-    [message: string],
-    string
-  >;
-  let rosterChangeSpy: SpyInstance;
-  let getPlayerOverstatSpy: jest.SpiedFunction<
-    OverstatService["getPlayerOverstat"]
-  >;
-
-  let command: RosterChangeCommand;
-  let staticCommandUsedJustForInputNames: RosterChangeCommand;
-
+  const overstats = {
+    player1: getPlayerOverstatUrl("1"),
+    player2: getPlayerOverstatUrl("2"),
+  };
   const requestingMember = {
     displayName: "Requesting User",
     id: "player1id",
-    roles: {},
   } as GuildMember;
+  const playerOut = { displayName: "Player 1", id: "player1id" } as User;
+  const playerIn = { displayName: "Player 2", id: "player2id" } as User;
 
-  const playerOut = {
-    displayName: "Player 1",
-    id: "player1id",
-  } as User;
-
-  const playerIn = {
-    displayName: "Player 2",
-    id: "player2id",
-  } as User;
-
-  const mockOverstatService = provideMagickalMock(OverstatService);
   const mockLeagueService = provideMagickalMock(LeagueService);
   const mockStaticValueService = provideMagickalMock(StaticValueService);
+  const command = new RosterChangeCommand(
+    provideMagickalMock(AlertService),
+    mockLeagueService,
+    mockStaticValueService,
+  );
+  const inputNames = command.inputNames;
 
-  beforeAll(() => {
-    staticCommandUsedJustForInputNames = new RosterChangeCommand(
-      provideMagickalMock(AlertService),
-      mockOverstatService,
-      mockLeagueService,
-      mockStaticValueService,
-    );
-    basicInteraction = {
-      channelId: "forum thread id",
+  let stringInputs: Record<string, string | null>;
+  let interaction: CustomInteraction;
+  let rosterChangeSpy: jest.SpiedFunction<LeagueService["rosterChange"]>;
+
+  // What core returns once it has written, with the links it resolved.
+  const resultWith = (
+    outLink: string | undefined,
+    inLink: string | undefined,
+    rowNumber: number | null = 0,
+  ) => ({
+    rowNumber,
+    sheetUrl: "https://docs.google.com/spreadsheets/d/mock_roster_sheet_id",
+    tabName: "mock_roster_tab_name",
+    playerOut: {
+      name: "Player 1",
+      discordId: "player1id",
+      overstatLink: outLink,
+    },
+    playerIn: {
+      name: "Player 2",
+      discordId: "player2id",
+      overstatLink: inLink,
+    },
+  });
+
+  beforeEach(() => {
+    jest.restoreAllMocks();
+    jest.clearAllMocks();
+    stringInputs = {
+      [inputNames.teamName]: "Dude Cube",
+      [inputNames.playerInInputNames.overstatLink]: overstats.player2,
+      [inputNames.playerOutInputNames.overstatLink]: null,
+      [inputNames.additionalComments]: "None",
+    };
+    interaction = {
       invisibleReply: jest.fn(),
       deferReply: jest.fn(),
+      deleteReply: jest.fn(),
       followUp: jest.fn(),
       options: {
-        getUser: (key: string) => {
-          if (key === "player-out") {
-            return playerOut;
-          } else if (key === "player-in") {
-            return playerIn;
-          } else {
-            return null;
-          }
-        },
-        getString: (key: string) => {
-          if (key === staticCommandUsedJustForInputNames.inputNames.teamName) {
-            return "Dude Cube";
-          } else if (
-            key ===
-            staticCommandUsedJustForInputNames.inputNames.playerInInputNames
-              .overstatLink
-          ) {
-            return overstats.player2;
-          } else if (
-            key ===
-            staticCommandUsedJustForInputNames.inputNames.additionalComments
-          ) {
-            return "None";
-          } else {
-            return null;
-          }
-        },
-        getChoice: (key: string) => {
-          if (
-            key === staticCommandUsedJustForInputNames.inputNames.teamDivision
-          ) {
-            return 4;
-          } else {
-            return null;
-          }
-        },
+        getUser: (key: string) =>
+          key === inputNames.playerOutInputNames.user
+            ? playerOut
+            : key === inputNames.playerInInputNames.user
+              ? playerIn
+              : null,
+        getString: (key: string) => stringInputs[key] ?? null,
+        getChoice: (key: string) =>
+          key === inputNames.teamDivision ? 4 : null,
       },
       member: requestingMember,
     } as unknown as CustomInteraction;
-    followUpSpy = jest.spyOn(basicInteraction, "followUp");
-    invisibleReplySpy = jest.spyOn(basicInteraction, "invisibleReply");
 
-    jest
-      .spyOn(mockOverstatService, "getPlayerId")
-      .mockImplementation((overstatLink) => {
-        return new OverstatService(undefined as unknown as DB).getPlayerId(
-          overstatLink,
-        );
-      });
-    getPlayerOverstatSpy = jest.spyOn(mockOverstatService, "getPlayerOverstat");
-    getPlayerOverstatSpy.mockImplementation((user) =>
-      user.id === playerOut.id
-        ? Promise.resolve(overstats.player1)
-        : Promise.resolve(overstats.player2),
-    );
-    rosterChangeSpy = jest.spyOn(mockLeagueService, "rosterChange");
-    rosterChangeSpy.mockResolvedValue({
-      rowNumber: 0,
-      sheetUrl: "https://docs.google.com/spreadsheets/d/mock_roster_sheet_id",
-      tabName: "mock_roster_tab_name",
-    });
+    rosterChangeSpy = jest
+      .spyOn(mockLeagueService, "rosterChange")
+      .mockResolvedValue(resultWith(overstats.player1, overstats.player2));
     jest
       .spyOn(mockStaticValueService, "getSubApprovalRoleId")
       .mockResolvedValue("sub-approval-role-id");
   });
 
-  beforeEach(() => {
-    followUpSpy.mockClear();
-    rosterChangeSpy.mockClear();
-    invisibleReplySpy.mockClear();
-    getPlayerOverstatSpy.mockClear();
-    command = new RosterChangeCommand(
-      provideMagickalMock(AlertService),
-      mockOverstatService,
-      mockLeagueService,
-      mockStaticValueService,
-    );
-  });
-
-  it("Should make the roster change request", async () => {
-    await command.run(basicInteraction);
+  it("Should send the raw inputs to core and show the links core resolved", async () => {
+    await command.run(interaction);
     expect(rosterChangeSpy).toHaveBeenCalledWith(
       "Division4",
       "Dude Cube",
+      { name: "Player 1", discordId: "player1id", overstatLink: undefined },
       {
-        name: playerOut.displayName,
-        discordId: playerOut.id,
-        overstatLink: overstats.player1,
-      },
-      {
-        name: playerIn.displayName,
-        discordId: playerIn.id,
+        name: "Player 2",
+        discordId: "player2id",
         overstatLink: overstats.player2,
       },
       requestingMember,
       "None",
     );
-    expect(followUpSpy).toHaveBeenCalledWith(
+    expect(interaction.followUp).toHaveBeenCalledWith(
       `Roster change requested for __Dude Cube__ (Division4)\nRemoving <@player1id> [Overstat](<${overstats.player1}>)\nAdding <@player2id> [Overstat](<${overstats.player2}>)\n[Sheet row #0](<https://docs.google.com/spreadsheets/d/mock_roster_sheet_id>)\nNavigate to the "mock_roster_tab_name" tab at the bottom of the sheet\n<@&sub-approval-role-id>`,
     );
   });
 
-  it("should post no-overstat instructions when player-in has no overstat", async () => {
-    const noOverstatInteraction = {
-      ...basicInteraction,
-      options: {
-        ...(basicInteraction.options as object),
-        getString: (key: string) => {
-          if (
-            key ===
-            staticCommandUsedJustForInputNames.inputNames.playerInInputNames
-              .overstatLink
-          ) {
-            return "None";
-          }
-          return (
-            basicInteraction.options as unknown as {
-              getString: (key: string) => string | null;
-            }
-          ).getString(key);
-        },
-      },
-    } as unknown as CustomInteraction;
+  it("Should pass a player-out link when one is given", async () => {
+    stringInputs[inputNames.playerOutInputNames.overstatLink] =
+      overstats.player1;
+    await command.run(interaction);
+    expect(rosterChangeSpy.mock.calls[0][2]).toEqual({
+      name: "Player 1",
+      discordId: "player1id",
+      overstatLink: overstats.player1,
+    });
+  });
 
-    getPlayerOverstatSpy
-      .mockResolvedValueOnce(overstats.player1)
-      .mockRejectedValueOnce(new Error("not in db"));
-
-    await command.run(noOverstatInteraction);
-    expect(followUpSpy).toHaveBeenCalledTimes(2);
-    expect(followUpSpy).toHaveBeenLastCalledWith(
+  it("Should post no-overstat instructions when core resolves no link for the player added", async () => {
+    rosterChangeSpy.mockResolvedValueOnce(
+      resultWith(overstats.player1, undefined),
+    );
+    await command.run(interaction);
+    expect(interaction.followUp).toHaveBeenCalledTimes(2);
+    expect(interaction.followUp).toHaveBeenLastCalledWith(
       `<@player1id> No overstat provided for the player being added, create a ticket to finalize this change https://discord.com/channels/1292412338749837383/1354736726748172429. You'll need to provide screenshots of the entire screen showing their ranked stats from the last two seasons in the ticket.`,
     );
   });
 
-  it("Should complete request but warn that response can't be parsed", async () => {
-    rosterChangeSpy.mockResolvedValueOnce({
-      rowNumber: null,
-      sheetUrl: "https://docs.google.com/spreadsheets/d/mock_roster_sheet_id",
-      tabName: "mock_roster_tab_name",
-    });
-    await command.run(basicInteraction);
-    expect(followUpSpy).toHaveBeenCalledWith(
+  it("Should warn when the sheet response can't be parsed", async () => {
+    rosterChangeSpy.mockResolvedValueOnce(
+      resultWith(undefined, overstats.player2, null),
+    );
+    await command.run(interaction);
+    expect(interaction.followUp).toHaveBeenCalledWith(
       `Problem parsing google sheets response, please check sheet to see if your roster change went through before resubmitting\n<https://docs.google.com/spreadsheets/d/mock_roster_sheet_id>`,
     );
   });
 
-  it("should post no-overstat instructions even when response can't be parsed", async () => {
-    const noOverstatInteraction = {
-      ...basicInteraction,
-      options: {
-        ...(basicInteraction.options as object),
-        getString: (key: string) => {
-          if (
-            key ===
-            staticCommandUsedJustForInputNames.inputNames.playerInInputNames
-              .overstatLink
-          ) {
-            return "None";
-          }
-          return (
-            basicInteraction.options as unknown as {
-              getString: (key: string) => string | null;
-            }
-          ).getString(key);
-        },
-      },
-    } as unknown as CustomInteraction;
-
-    rosterChangeSpy.mockResolvedValueOnce({
-      rowNumber: null,
-      sheetUrl: "https://docs.google.com/spreadsheets/d/mock_roster_sheet_id",
-      tabName: "mock_roster_tab_name",
-    });
-    getPlayerOverstatSpy
-      .mockResolvedValueOnce(overstats.player1)
-      .mockRejectedValueOnce(new Error("not in db"));
-
-    await command.run(noOverstatInteraction);
-    expect(followUpSpy).toHaveBeenCalledTimes(2);
-    expect(followUpSpy).toHaveBeenLastCalledWith(
-      `<@player1id> No overstat provided for the player being added, create a ticket to finalize this change https://discord.com/channels/1292412338749837383/1354736726748172429. You'll need to provide screenshots of the entire screen showing their ranked stats from the last two seasons in the ticket.`,
-    );
-  });
-
-  describe("player-out overstat provided directly", () => {
-    let interactionWithPlayerOutOverstat: CustomInteraction;
-
-    beforeAll(() => {
-      interactionWithPlayerOutOverstat = {
-        ...basicInteraction,
-        options: {
-          ...(basicInteraction.options as object),
-          getString: (key: string) => {
-            if (
-              key ===
-              staticCommandUsedJustForInputNames.inputNames.playerOutInputNames
-                .overstatLink
-            ) {
-              return overstats.player1;
-            }
-            return (
-              basicInteraction.options as unknown as {
-                getString: (key: string) => string | null;
-              }
-            ).getString(key);
-          },
-        },
-      } as unknown as CustomInteraction;
-    });
-
-    it("Should make the roster change with player-out overstat provided directly", async () => {
-      await command.run(interactionWithPlayerOutOverstat);
-      expect(rosterChangeSpy).toHaveBeenCalledWith(
-        "Division4",
-        "Dude Cube",
-        {
-          name: playerOut.displayName,
-          discordId: playerOut.id,
-          overstatLink: overstats.player1,
-        },
-        {
-          name: playerIn.displayName,
-          discordId: playerIn.id,
-          overstatLink: overstats.player2,
-        },
-        requestingMember,
-        "None",
-      );
-    });
-
-    it("Should not complete because player-out overstat link is invalid", async () => {
-      jest
-        .spyOn(mockOverstatService, "validateLinkUrl")
-        .mockImplementationOnce(() => {
-          throw Error("Not a link to a player overview.");
-        });
-      await command.run(interactionWithPlayerOutOverstat);
-      expect(invisibleReplySpy).toHaveBeenCalledWith(
-        `Roster change not made. The overstat link provided for the player being removed is not valid.\nError: Not a link to a player overview.`,
-      );
-    });
-  });
-
   describe("errors", () => {
-    it("should not complete because google did a bad", async () => {
+    const expectPrivateReply = (message: string) => {
+      expect(interaction.deleteReply).toHaveBeenCalled();
+      expect(interaction.followUp).toHaveBeenCalledTimes(1);
+      expect(interaction.followUp).toHaveBeenCalledWith({
+        content: message,
+        ephemeral: true,
+      });
+    };
+
+    it("Should replace the thinking message with core's reason, privately, when a rule fails", async () => {
+      rosterChangeSpy.mockRejectedValueOnce(
+        new Error(
+          "Player 1 has no overstat linked. Provide their overstat link, or say they don't have one",
+        ),
+      );
+      await command.run(interaction);
+      expectPrivateReply(
+        "Roster change not made. Error: Player 1 has no overstat linked. Provide their overstat link, or say they don't have one",
+      );
+    });
+
+    it("Should add the /link-overstat hint to an overstat mismatch", async () => {
+      rosterChangeSpy.mockRejectedValueOnce(
+        new Error(
+          "Overstat provided for Player 2 does not match the overstat already linked to them",
+        ),
+      );
+      await command.run(interaction);
+      expectPrivateReply(
+        "Roster change not made. Error: Overstat provided for Player 2 does not match the overstat already linked to them. Only the player or an admin can change a linked overstat, with the /link-overstat command",
+      );
+    });
+
+    it("Should report a failed sheet write privately", async () => {
       rosterChangeSpy.mockRejectedValueOnce(new Error("Sheets Failure"));
-      await command.run(basicInteraction);
-      expect(followUpSpy).toHaveBeenCalledWith(
-        "Roster change not made. Error: Sheets Failure",
-      );
-    });
-
-    it("should not complete because the player-in overstat is not valid", async () => {
-      jest
-        .spyOn(mockOverstatService, "validateLinkUrl")
-        .mockImplementationOnce(() => {
-          throw Error("Not a link to a player overview.");
-        });
-      await command.run(basicInteraction);
-      expect(invisibleReplySpy).toHaveBeenCalledWith(
-        `Roster change not made. Overstat link provided for player being added is not valid.\nError: Not a link to a player overview.`,
-      );
-    });
-
-    it("should not complete because the player being removed has no overstat in the db", async () => {
-      getPlayerOverstatSpy.mockRejectedValueOnce(
-        new Error("Rejected get player overstat promise"),
-      );
-      await command.run(basicInteraction);
-      expect(invisibleReplySpy).toHaveBeenCalledWith(
-        `Roster change not made. No overstat link found for player being removed from the roster. Please retry the command with the player-out-overstat-link filled in or write "None" if they do not have one.`,
-      );
+      await command.run(interaction);
+      expectPrivateReply("Roster change not made. Error: Sheets Failure");
     });
   });
-
-  const overstats = {
-    player1: getPlayerOverstatUrl("1"),
-    player2: getPlayerOverstatUrl("2"),
-  };
 });

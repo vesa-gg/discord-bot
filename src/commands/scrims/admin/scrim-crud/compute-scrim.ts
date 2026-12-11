@@ -1,3 +1,4 @@
+import { toActor } from "../../../../utility/utility";
 import { AdminCommand } from "../../../command";
 import { CustomInteraction } from "../../../interaction";
 import { AlertService } from "../../../../services/alert";
@@ -60,7 +61,11 @@ export class ComputeScrimCommand extends AdminCommand {
 
     try {
       const { links: linksComputed, dateTime } =
-        await this.scrimService.computeScrim(channelId, overstatLinks);
+        await this.scrimService.computeScrim(
+          toActor(interaction),
+          channelId,
+          overstatLinks,
+        );
       await interaction.deleteReply();
       const prefix =
         linksComputed.length === 1 ? "scrim lobby" : "scrim lobbies";

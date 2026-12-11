@@ -1,8 +1,6 @@
 import { MemberCommand } from "../command";
 import { CustomInteraction } from "../interaction";
-import { isGuildMember } from "../../utility/utility";
 import {
-  OverstatService,
   VesaDivision,
   LeagueService,
   StaticValueService,
@@ -30,7 +28,6 @@ export class RosterChangeCommand extends MemberCommand {
 
   constructor(
     alertService: AlertService,
-    private overstatService: OverstatService,
     private leagueService: LeagueService,
     private staticValueService: StaticValueService,
   ) {
@@ -97,58 +94,8 @@ export class RosterChangeCommand extends MemberCommand {
       this.inputNames.playerInInputNames.user,
       true,
     );
-    let playerOutOverstat: string | undefined;
-    let playerInOverstat: string | undefined;
-
-    const playerOutOverstatInput = interaction.options.getString(
-      this.inputNames.playerOutInputNames.overstatLink,
-    );
-    try {
-      playerOutOverstat = await LeagueCommandHelper.VALIDATE_OVERSTAT_LINK(
-        playerOut,
-        playerOutOverstatInput ?? "none",
-        this.overstatService,
-      );
-    } catch (e) {
-      await interaction.invisibleReply(
-        `Roster change not made. The overstat link provided for the player being removed is not valid.\n` +
-          e,
-      );
-      return;
-    }
-    if (playerOutOverstat === undefined && playerOutOverstatInput === null) {
-      await interaction.invisibleReply(
-        `Roster change not made. No overstat link found for player being removed from the roster. Please retry the command with the player-out-overstat-link filled in or write "None" if they do not have one.`,
-      );
-      return;
-    }
-
-    try {
-      playerInOverstat = await LeagueCommandHelper.VALIDATE_OVERSTAT_LINK(
-        playerIn,
-        interaction.options.getString(
-          this.inputNames.playerInInputNames.overstatLink,
-          true,
-        ),
-        this.overstatService,
-      );
-    } catch (e) {
-      await interaction.invisibleReply(
-        `Roster change not made. Overstat link provided for player being added is not valid.\n` +
-          e,
-      );
-      return;
-    }
-
     const additionalComments =
       interaction.options.getString(this.inputNames.additionalComments) ?? "";
-
-    if (!isGuildMember(requestedByMember)) {
-      await interaction.invisibleReply(
-        "Roster change not made. Request initiated by member that cannot be found. Contact admin",
-      );
-      return;
-    }
 
     await interaction.deferReply();
 
@@ -159,16 +106,24 @@ export class RosterChangeCommand extends MemberCommand {
         {
           name: playerOut.displayName,
           discordId: playerOut.id,
-          overstatLink: playerOutOverstat,
+          overstatLink:
+            interaction.options.getString(
+              this.inputNames.playerOutInputNames.overstatLink,
+            ) ?? undefined,
         },
         {
           name: playerIn.displayName,
           discordId: playerIn.id,
-          overstatLink: playerInOverstat,
+          overstatLink: interaction.options.getString(
+            this.inputNames.playerInInputNames.overstatLink,
+            true,
+          ),
         },
         requestedByMember,
         additionalComments,
       );
+      const playerOutOverstat = rosterResult.playerOut.overstatLink;
+      const playerInOverstat = rosterResult.playerIn.overstatLink;
       if (rosterResult.rowNumber === null && rosterResult.sheetUrl !== null) {
         await interaction.followUp(
           `Problem parsing google sheets response, please check sheet to see if your roster change went through before resubmitting\n<${rosterResult.sheetUrl}>`,
@@ -197,7 +152,10 @@ export class RosterChangeCommand extends MemberCommand {
         );
       }
     } catch (e) {
-      await interaction.followUp(`Roster change not made. ${e}`);
+      await LeagueCommandHelper.REPLY_PRIVATELY(
+        interaction,
+        `Roster change not made. ${LeagueCommandHelper.WITH_DISCORD_HINT(e)}`,
+      );
     }
   }
 }

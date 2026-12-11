@@ -46,8 +46,8 @@ export const commonCommands: Command[] = [
   new AddAdminRoleCommand(alertService, authService),
   new RemoveAdminRoleCommand(alertService, authService),
 
-  new LinkOverstatCommand(alertService, authService, overstatService),
-  new GetOverstatCommand(alertService, authService, overstatService),
+  new LinkOverstatCommand(alertService, overstatService),
+  new GetOverstatCommand(alertService, overstatService),
   new GetUserCommand(alertService, authService, overstatService),
 ];
 
@@ -99,19 +99,14 @@ export const scrimCommands: Command[] = [
 ];
 
 export const leagueCommands: Command[] = [
-  new LeagueSignupCommand(alertService, overstatService, leagueService),
+  new LeagueSignupCommand(alertService, leagueService),
   new LeagueSubRequestCommand(
     alertService,
-    overstatService,
     leagueService,
+    overstatService,
     staticValueService,
   ),
-  new RosterChangeCommand(
-    alertService,
-    overstatService,
-    leagueService,
-    staticValueService,
-  ),
+  new RosterChangeCommand(alertService, leagueService, staticValueService),
   new RoleAssignmentCommand(alertService, authService),
 ];
 

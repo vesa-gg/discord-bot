@@ -1,3 +1,4 @@
+import { toActor } from "../../../../utility/utility";
 import { ForumChannel, PublicThreadChannel } from "discord.js";
 import { AdminCommand } from "../../../command";
 import { CustomInteraction } from "../../../interaction";
@@ -100,6 +101,7 @@ export class CreateScrimCommand extends AdminCommand {
 
     try {
       await this.scrimService.createScrim(
+        toActor(interaction),
         createdThread.id,
         scrimDate,
         scrimType,

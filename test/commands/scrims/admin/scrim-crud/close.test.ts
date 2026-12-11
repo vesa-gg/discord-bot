@@ -19,11 +19,7 @@ describe("Close scrim", () => {
     [options: string | InteractionEditReplyOptions | MessagePayload],
     string
   >;
-  let signupCloseScrimSpy: SpyInstance<
-    Promise<void>,
-    [channelId: string],
-    string
-  >;
+  let signupCloseScrimSpy: jest.SpiedFunction<ScrimService["closeScrim"]>;
   const channelDeletedSpy = jest.fn();
 
   let command: CloseScrimCommand;
@@ -32,11 +28,11 @@ describe("Close scrim", () => {
 
   beforeAll(() => {
     member = {
-      roles: {},
+      roles: { cache: [] },
       user: {
         username: "TheHeuman",
       },
-    } as GuildMember;
+    } as unknown as GuildMember;
     basicInteraction = {
       channel: {
         delete: channelDeletedSpy,
@@ -67,7 +63,10 @@ describe("Close scrim", () => {
   it("Should close scrim", async () => {
     jest.useFakeTimers();
     await command.run(basicInteraction);
-    expect(signupCloseScrimSpy).toHaveBeenCalledWith("forum thread id");
+    expect(signupCloseScrimSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      "forum thread id",
+    );
     expect(editReplySpy).toHaveBeenCalledWith(
       "Scrim closed. Deleting this channel in 5 seconds",
     );

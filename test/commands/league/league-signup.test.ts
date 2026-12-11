@@ -1,503 +1,194 @@
-import {
-  GuildMember,
-  InteractionReplyOptions,
-  InteractionResponse,
-  Message,
-  MessagePayload,
-  User,
-} from "discord.js";
-import SpyInstance = jest.SpyInstance;
+import { GuildMember, User } from "discord.js";
 import { CustomInteraction } from "../../../src/commands/interaction";
 import { LeagueSignupCommand } from "../../../src/commands/league/league-signup";
 import {
-  LeagueService,
   getPlayerOverstatUrl,
-  OverstatService,
-  DB,
+  LeagueService,
+  LeagueSignupResult,
+  Platform,
+  PlayerRank,
+  SheetsPlayer,
+  VesaDivision,
 } from "@vesa-gg/core";
 import { AlertService } from "../../../src/services/alert";
 import { provideMagickalMock } from "../../mocks/magickal-mock";
 
+// Core owns the league rules and overstat links; these tests mock core and
+// only check what the bot sends it and how the bot replies.
 describe("Sign up", () => {
-  let basicInteraction: CustomInteraction;
-  let followUpSpy: SpyInstance<
-    Promise<Message<boolean>>,
-    [reply: string | InteractionReplyOptions | MessagePayload],
-    string
-  >;
-  let invisibleReplySpy: SpyInstance<
-    Promise<InteractionResponse<boolean>>,
-    [message: string],
-    string
-  >;
-  let getPlayerOverstatSpy: SpyInstance;
-  let signupSpy: SpyInstance;
-
-  let command: LeagueSignupCommand;
-
   const signupMember = {
     displayName: "Signup User",
     id: "player1id",
-    roles: {},
   } as GuildMember;
+  const users = [1, 2, 3].map(
+    (n) => ({ displayName: `Player ${n}`, id: `player${n}id` }) as User,
+  );
+  const overstats = [getPlayerOverstatUrl("1"), getPlayerOverstatUrl("2")];
+  const ranks = [PlayerRank.Bronze, PlayerRank.Silver, PlayerRank.Gold];
+  const divisions = [
+    VesaDivision.Division1,
+    VesaDivision.Division2,
+    VesaDivision.None,
+  ];
+  const platforms = [Platform.pc, Platform.playstation, Platform.xbox];
+  // Player 3 has no link, so the captain writes "None"
+  const overstatInputs = [overstats[0], overstats[1], "None"];
 
-  const player1 = {
-    displayName: "Player 1",
-    id: "player1id",
-  } as User;
-
-  const player2 = {
-    displayName: "Player 2",
-    id: "player2id",
-  } as User;
-
-  const player3 = {
-    displayName: "Player 3",
-    id: "player3id",
-  } as User;
-
-  const mockOverstatService = provideMagickalMock(OverstatService);
   const mockLeagueService = provideMagickalMock(LeagueService);
+  const command = new LeagueSignupCommand(
+    provideMagickalMock(AlertService),
+    mockLeagueService,
+  );
+  const names = command.inputNames;
+  const playerNames = [
+    names.player1inputNames,
+    names.player2inputNames,
+    names.player3inputNames,
+  ];
 
-  beforeAll(() => {
-    const staticCommandUsedJustForInputNames = new LeagueSignupCommand(
-      provideMagickalMock(AlertService),
-      mockOverstatService,
-      mockLeagueService,
-    );
-    basicInteraction = {
-      channelId: "forum thread id",
-      invisibleReply: jest.fn(),
-      deferReply: jest.fn(),
-      followUp: jest.fn(),
-      options: {
-        getUser: (key: string) => {
-          if (key === "player1") {
-            return player1;
-          } else if (key === "player2") {
-            return player2;
-          } else {
-            return player3;
-          }
-        },
-        getString: (key: string) => {
-          if (key === staticCommandUsedJustForInputNames.inputNames.teamName) {
-            return "team name";
-          } else if (
-            key ===
-            staticCommandUsedJustForInputNames.inputNames.daysUnableToPlay
-          ) {
-            return "Mondays";
-          } else if (
-            key === staticCommandUsedJustForInputNames.inputNames.comments
-          ) {
-            return "Additional comments provided by the user";
-          } else if (
-            key === staticCommandUsedJustForInputNames.inputNames.compExperience
-          ) {
-            return "2 days a week, 2 years, EEC";
-          } else {
-            return getPlayerOverstat(key);
-          }
-        },
-        getChoice: (key: string) => {
-          return getPlayerChoiceInputs(key);
-        },
-      },
-      member: signupMember,
-    } as unknown as CustomInteraction;
-    followUpSpy = jest.spyOn(basicInteraction, "followUp");
-    invisibleReplySpy = jest.spyOn(basicInteraction, "invisibleReply");
-    signupSpy = jest.spyOn(mockLeagueService, "signup").mockResolvedValue({
-      rowNumber: 0,
-      seasonInfo: {
-        signupPrioEndDate: new Date("2026-01-01T00:00:00Z").toISOString(),
-        startDate: new Date("2026-02-01T00:00:00Z").toISOString(),
-      },
-    });
+  const sheetsPlayer = (i: number, overstatLink?: string): SheetsPlayer => ({
+    elo: undefined,
+    platform: platforms[i],
+    name: users[i].displayName,
+    discordId: users[i].id,
+    rank: ranks[i],
+    overstatLink,
+    previous_season_vesa_division: divisions[i],
+  });
+  // The players as core wrote them: player 3 has a link stored even though
+  // the captain wrote "None".
+  const storedLink = getPlayerOverstatUrl("999");
+  const written: LeagueSignupResult["players"] = [
+    sheetsPlayer(0, overstats[0]),
+    sheetsPlayer(1, overstats[1]),
+    sheetsPlayer(2, storedLink),
+  ];
 
-    jest
-      .spyOn(mockOverstatService, "getPlayerId")
-      .mockImplementation((overstatLink) => {
-        return new OverstatService(undefined as unknown as DB).getPlayerId(
-          overstatLink,
-        );
-      });
+  let interaction: CustomInteraction;
+  let signupSpy: jest.SpiedFunction<LeagueService["signup"]>;
+
+  const result = (
+    timing: LeagueSignupResult["timing"],
+    rowNumber: number | null = 0,
+  ): LeagueSignupResult => ({
+    rowNumber,
+    seasonInfo: { signupPrioEndDate: "", startDate: "" },
+    timing,
+    players: written,
   });
 
   beforeEach(() => {
-    command = new LeagueSignupCommand(
-      provideMagickalMock(AlertService),
-      mockOverstatService,
-      mockLeagueService,
-    );
-    getPlayerOverstatSpy = jest
-      .spyOn(mockOverstatService, "getPlayerOverstat")
-      .mockImplementation(() => {
-        throw Error("Rejected get player overstat promise");
-      });
-    followUpSpy.mockClear();
-    invisibleReplySpy.mockClear();
-    getPlayerOverstatSpy.mockClear();
-    signupSpy.mockClear();
-  });
-
-  it("Should complete signup", async () => {
-    const date = new Date("2025-12-26T18:55:23.264Z");
-    jest.useFakeTimers();
-    jest.setSystemTime(date);
-    await command.run(basicInteraction);
-    expect(signupSpy).toHaveBeenCalledWith(
-      "team name",
-      "Mondays",
-      "2 days a week, 2 years, EEC",
-      {
-        elo: undefined,
-        platform: platforms.player1,
-        name: player1.displayName,
-        discordId: player1.id,
-        rank: ranks.player1,
-        overstatLink: overstats.player1,
-        previous_season_vesa_division: divisions.player1,
-      },
-      {
-        elo: undefined,
-        platform: platforms.player2,
-        name: player2.displayName,
-        discordId: player2.id,
-        rank: ranks.player2,
-        overstatLink: overstats.player2,
-        previous_season_vesa_division: divisions.player2,
-      },
-      {
-        elo: undefined,
-        platform: platforms.player3,
-        name: player3.displayName,
-        discordId: player3.id,
-        rank: ranks.player3,
-        overstatLink: undefined,
-        previous_season_vesa_division: divisions.player3,
-      },
-      "Additional comments provided by the user",
-    );
-    expect(followUpSpy).toHaveBeenCalledWith(
-      `__team name__\nSigned up by: <@player1id>.\nPlayers: <@player1id>, <@player2id>, <@player3id>.\nSignup #0. Your priority based on returning players will be determined by admins manually`,
-    );
-    jest.useRealTimers();
-  });
-
-  it("Should complete signup with db filled overstat", async () => {
-    let getCount = 0;
-    getPlayerOverstatSpy.mockImplementation(() => {
-      // mock implementation so that the link from the db matches the link provided by the userspy
-      getCount++;
-      if (getCount === 1) {
-        return Promise.resolve(overstats.player1);
-      } else if (getCount === 2) {
-        return Promise.resolve(overstats.player2);
-      } else {
-        return Promise.resolve("overstat from db");
-      }
+    jest.restoreAllMocks();
+    jest.clearAllMocks();
+    const strings: Record<string, string> = {
+      [names.teamName]: "team name",
+      [names.daysUnableToPlay]: "Mondays",
+      [names.comments]: "Additional comments provided by the user",
+      [names.compExperience]: "2 days a week, 2 years, EEC",
+    };
+    const choices: Record<string, number> = {};
+    playerNames.forEach((p, i) => {
+      strings[p.overstatLink] = overstatInputs[i];
+      choices[p.rank] = ranks[i];
+      choices[p.lastSeasonDivision] = divisions[i];
+      choices[p.platform] = platforms[i];
     });
-    const date = new Date("2025-12-26T18:55:23.264Z");
-    jest.useFakeTimers();
-    jest.setSystemTime(date);
-    await command.run(basicInteraction);
+    interaction = {
+      invisibleReply: jest.fn(),
+      deferReply: jest.fn(),
+      deleteReply: jest.fn(),
+      followUp: jest.fn(),
+      options: {
+        getUser: (key: string) =>
+          users[playerNames.findIndex((p) => p.user === key)] ?? null,
+        getString: (key: string) => strings[key] ?? null,
+        getChoice: (key: string) => choices[key] ?? null,
+      },
+      member: signupMember,
+    } as unknown as CustomInteraction;
+
+    signupSpy = jest
+      .spyOn(mockLeagueService, "signup")
+      .mockResolvedValue(result("on_time"));
+  });
+
+  const signedUp = `__team name__\nSigned up by: <@player1id>.\nPlayers: <@player1id>, <@player2id>, <@player3id>.\nSignup #0. Your priority based on returning players will be determined by admins manually`;
+
+  it("Should send the raw inputs and the signer to core", async () => {
+    await command.run(interaction);
     expect(signupSpy).toHaveBeenCalledWith(
       "team name",
       "Mondays",
       "2 days a week, 2 years, EEC",
-      {
-        elo: undefined,
-        platform: platforms.player1,
-        name: player1.displayName,
-        discordId: player1.id,
-        rank: ranks.player1,
-        overstatLink: overstats.player1,
-        previous_season_vesa_division: divisions.player1,
-      },
-      {
-        elo: undefined,
-        platform: platforms.player2,
-        name: player2.displayName,
-        discordId: player2.id,
-        rank: ranks.player2,
-        overstatLink: overstats.player2,
-        previous_season_vesa_division: divisions.player2,
-      },
-      {
-        elo: undefined,
-        platform: platforms.player3,
-        name: player3.displayName,
-        discordId: player3.id,
-        rank: ranks.player3,
-        overstatLink: "overstat from db",
-        previous_season_vesa_division: divisions.player3,
-      },
+      sheetsPlayer(0, overstats[0]),
+      sheetsPlayer(1, overstats[1]),
+      sheetsPlayer(2, "None"),
       "Additional comments provided by the user",
+      signupMember,
     );
-    expect(followUpSpy).toHaveBeenCalledWith(
-      `__team name__\nSigned up by: <@player1id>.\nPlayers: <@player1id>, <@player2id>, <@player3id>.\nSignup #0. Your priority based on returning players will be determined by admins manually`,
-    );
-    jest.useRealTimers();
+    expect(interaction.followUp).toHaveBeenCalledWith(signedUp);
   });
 
-  it("Should complete signup but warn that response can't be parsed", async () => {
+  it("Should warn when the sheet response can't be parsed", async () => {
     signupSpy.mockResolvedValueOnce(null);
-
-    await command.run(basicInteraction);
-
-    expect(signupSpy).toHaveBeenCalled();
-    expect(followUpSpy).toHaveBeenCalledWith(
+    await command.run(interaction);
+    expect(interaction.followUp).toHaveBeenCalledWith(
       `Problem parsing google sheets response, please check sheet to see if your signup went through before resubmitting`,
     );
   });
 
-  it("Should complete signup and warn that season is ongoing", async () => {
-    signupSpy.mockResolvedValueOnce({
-      rowNumber: 0,
-      seasonInfo: {
-        signupPrioEndDate: new Date("2025-10-01T00:00:00Z").toISOString(),
-        startDate: new Date("2025-11-01T00:00:00Z").toISOString(),
-      },
-    });
-    const date = new Date("2025-12-26T18:55:23.264Z");
-    jest.useFakeTimers();
-    jest.setSystemTime(date);
-
-    await command.run(basicInteraction);
-    expect(followUpSpy).toHaveBeenCalledWith(
-      `__team name__\nSigned up by: <@player1id>.\nPlayers: <@player1id>, <@player2id>, <@player3id>.\nSignup #0. Your priority based on returning players will be determined by admins manually\nThe season is already ongoing, the team will be placed on the waitlist to fill in for teams that drop out.`,
+  it("Should say the season is ongoing", async () => {
+    signupSpy.mockResolvedValueOnce(result("season_started"));
+    await command.run(interaction);
+    expect(interaction.followUp).toHaveBeenCalledWith(
+      `${signedUp}\nThe season is already ongoing, the team will be placed on the waitlist to fill in for teams that drop out.`,
     );
-    jest.useRealTimers();
   });
 
-  it("Should complete signup and warn about priority date", async () => {
-    signupSpy.mockResolvedValueOnce({
-      rowNumber: 0,
-      seasonInfo: {
-        signupPrioEndDate: new Date("2025-11-01T00:00:00Z").toISOString(),
-        startDate: new Date("2026-01-01T00:00:00Z").toISOString(),
-      },
-    });
-    const date = new Date("2025-12-26T18:55:23.264Z");
-    jest.useFakeTimers();
-    jest.setSystemTime(date);
-
-    await command.run(basicInteraction);
-    expect(followUpSpy).toHaveBeenCalledWith(
-      `__team name__\nSigned up by: <@player1id>.\nPlayers: <@player1id>, <@player2id>, <@player3id>.\nSignup #0. Your priority based on returning players will be determined by admins manually\nSignup occurred after the priority window ended.`,
+  it("Should say the signup missed the priority window", async () => {
+    signupSpy.mockResolvedValueOnce(result("after_prio_window"));
+    await command.run(interaction);
+    expect(interaction.followUp).toHaveBeenCalledWith(
+      `${signedUp}\nSignup occurred after the priority window ended.`,
     );
-    jest.useRealTimers();
   });
 
   describe("errors", () => {
-    it("should not complete the signup because command initiator is not on the team", async () => {
-      basicInteraction.member = {
-        displayName: "Signup User",
-        id: "a different id",
-        roles: {},
-      } as GuildMember;
-      await command.run(basicInteraction);
-      expect(invisibleReplySpy).toHaveBeenCalledWith(
-        "Team not signed up. User signing team up must be a player on the team",
-      );
+    const expectPrivateReply = (message: string) => {
+      expect(interaction.deleteReply).toHaveBeenCalled();
+      expect(interaction.followUp).toHaveBeenCalledTimes(1);
+      expect(interaction.followUp).toHaveBeenCalledWith({
+        content: message,
+        ephemeral: true,
+      });
+    };
 
-      // reset interaction member cause I don't feel like moving its definition to the before each
-      basicInteraction.member = signupMember;
-    });
-
-    it("should not complete the signup because google did a bad", async () => {
-      signupSpy.mockRejectedValueOnce(new Error("Sheets Failure"));
-      await command.run(basicInteraction);
-      expect(followUpSpy).toHaveBeenCalledWith(
-        "Team not signed up. Error: Sheets Failure",
-      );
-    });
-
-    it("should not complete the signup because the overstats are not valid", async () => {
-      jest
-        .spyOn(mockOverstatService, "validateLinkUrl")
-        .mockImplementationOnce(() => {
-          throw Error("Not a link to a player overview.");
-        });
-      await command.run(basicInteraction);
-      expect(invisibleReplySpy).toHaveBeenCalledWith(
-        `Team not signed up. One or more of the overstat links provided are not valid. Write "None" if the player does not have one.\nError: Not a link to a player overview.`,
-      );
-    });
-
-    it("should not complete the signup because the no active league season", async () => {
+    it("Should replace the thinking message with core's reason, privately, when a rule fails", async () => {
       signupSpy.mockRejectedValueOnce(
-        new Error("No season found with active signups."),
+        new Error("Whoever signs a team up must be one of its players"),
       );
-      await command.run(basicInteraction);
-      expect(followUpSpy).toHaveBeenCalledWith(
-        `Team not signed up. Error: No season found with active signups.`,
+      await command.run(interaction);
+      expectPrivateReply(
+        "Team not signed up. Error: Whoever signs a team up must be one of its players",
       );
     });
 
-    it("Should not complete signup since overstat link is not valid", async () => {
-      getPlayerOverstatSpy.mockReturnValue(
-        Promise.resolve(getPlayerOverstatUrl("123")),
+    it("Should add the /link-overstat hint to an overstat mismatch", async () => {
+      signupSpy.mockRejectedValueOnce(
+        new Error(
+          "Overstat provided for Player 1 does not match the overstat already linked to them",
+        ),
       );
-      await command.run(basicInteraction);
-      expect(invisibleReplySpy).toHaveBeenCalledWith(
-        `Team not signed up. One or more of the overstat links provided are not valid. Write "None" if the player does not have one.\nError: Overstat provided for ${player1.displayName} does not match link previously provided with /link-overstat command`,
+      await command.run(interaction);
+      expectPrivateReply(
+        "Team not signed up. Error: Overstat provided for Player 1 does not match the overstat already linked to them. Only the player or an admin can change a linked overstat, with the /link-overstat command",
       );
-      jest.useRealTimers();
+    });
+
+    it("Should report a failed sheet write privately", async () => {
+      signupSpy.mockRejectedValueOnce(new Error("Sheets Failure"));
+      await command.run(interaction);
+      expectPrivateReply("Team not signed up. Error: Sheets Failure");
     });
   });
-
-  const ranks = {
-    player1: 0,
-    player2: 1,
-    player3: 2,
-  };
-
-  const divisions = {
-    player1: 1,
-    player2: 2,
-    player3: 0,
-  };
-
-  const platforms = {
-    player1: 0,
-    player2: 1,
-    player3: 2,
-  };
-
-  const overstats = {
-    player1: getPlayerOverstatUrl("1"),
-    player2: getPlayerOverstatUrl("2"),
-    player3: "None",
-  };
-
-  const getPlayerChoiceInputs = (key: string) => {
-    if (key.includes("rank")) {
-      return getPlayerRank(key);
-    } else if (key.includes("div")) {
-      return getPlayerDivision(key);
-    } else {
-      return getPlayerPlatform(key);
-    }
-  };
-
-  const getPlayerRank = (key: string) => {
-    const staticCommandUsedJustForInputNames = new LeagueSignupCommand(
-      provideMagickalMock(AlertService),
-      mockOverstatService,
-      provideMagickalMock(LeagueService),
-    );
-    if (
-      key ===
-      staticCommandUsedJustForInputNames.inputNames.player1inputNames.rank
-    ) {
-      return ranks.player1;
-    } else if (
-      key ===
-      staticCommandUsedJustForInputNames.inputNames.player2inputNames.rank
-    ) {
-      return ranks.player2;
-    } else if (
-      key ===
-      staticCommandUsedJustForInputNames.inputNames.player3inputNames.rank
-    ) {
-      return ranks.player3;
-    } else {
-      throw Error(
-        "Test Error: Trying to get player rank that doesn't match input names",
-      );
-    }
-  };
-
-  const getPlayerDivision = (key: string) => {
-    const staticCommandUsedJustForInputNames = new LeagueSignupCommand(
-      provideMagickalMock(AlertService),
-      mockOverstatService,
-      provideMagickalMock(LeagueService),
-    );
-    if (
-      key ===
-      staticCommandUsedJustForInputNames.inputNames.player1inputNames
-        .lastSeasonDivision
-    ) {
-      return divisions.player1;
-    } else if (
-      key ===
-      staticCommandUsedJustForInputNames.inputNames.player2inputNames
-        .lastSeasonDivision
-    ) {
-      return divisions.player2;
-    } else if (
-      key ===
-      staticCommandUsedJustForInputNames.inputNames.player3inputNames
-        .lastSeasonDivision
-    ) {
-      return divisions.player3;
-    } else {
-      throw Error(
-        "Test error: Trying to get player division that doesn't match input names",
-      );
-    }
-  };
-
-  const getPlayerOverstat = (key: string) => {
-    const staticCommandUsedJustForInputNames = new LeagueSignupCommand(
-      provideMagickalMock(AlertService),
-      mockOverstatService,
-      provideMagickalMock(LeagueService),
-    );
-    if (
-      key ===
-      staticCommandUsedJustForInputNames.inputNames.player1inputNames
-        .overstatLink
-    ) {
-      return overstats.player1;
-    } else if (
-      key ===
-      staticCommandUsedJustForInputNames.inputNames.player2inputNames
-        .overstatLink
-    ) {
-      return overstats.player2;
-    } else if (
-      key ===
-      staticCommandUsedJustForInputNames.inputNames.player3inputNames
-        .overstatLink
-    ) {
-      return overstats.player3;
-    } else {
-      throw Error(
-        "Test error: Trying to get player overstatLink that doesn't match input names",
-      );
-    }
-  };
-
-  const getPlayerPlatform = (key: string) => {
-    const staticCommandUsedJustForInputNames = new LeagueSignupCommand(
-      provideMagickalMock(AlertService),
-      mockOverstatService,
-      provideMagickalMock(LeagueService),
-    );
-    if (
-      key ===
-      staticCommandUsedJustForInputNames.inputNames.player1inputNames.platform
-    ) {
-      return platforms.player1;
-    } else if (
-      key ===
-      staticCommandUsedJustForInputNames.inputNames.player2inputNames.platform
-    ) {
-      return platforms.player2;
-    } else if (
-      key ===
-      staticCommandUsedJustForInputNames.inputNames.player3inputNames.platform
-    ) {
-      return platforms.player3;
-    } else {
-      throw Error(
-        "Test error: Trying to get player platform that doesn't match input names",
-      );
-    }
-  };
 });

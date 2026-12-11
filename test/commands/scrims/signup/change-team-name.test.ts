@@ -96,24 +96,5 @@ describe("Change team name", () => {
         "Team name not changed. Error: DB Failure",
       );
     });
-
-    it("should not change team name because member is null", async () => {
-      const noMemberInteraction = {
-        member: null,
-        invisibleReply: jest.fn(),
-      } as unknown as CustomInteraction;
-      replySpy = jest.spyOn(
-        noMemberInteraction,
-        "invisibleReply",
-      ) as SpyInstance<
-        Promise<InteractionResponse<boolean>>,
-        [reply: string | InteractionReplyOptions | MessagePayload],
-        string
-      >;
-      await command.run(noMemberInteraction);
-      expect(replySpy).toHaveBeenCalledWith(
-        "Team name not changed. Member using the command not found",
-      );
-    });
   });
 });

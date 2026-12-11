@@ -1,3 +1,4 @@
+import { toActor } from "../../../../utility/utility";
 import { AdminCommand } from "../../../command";
 import { CustomInteraction } from "../../../interaction";
 import { AuthService } from "@vesa-gg/core";
@@ -22,9 +23,17 @@ export class AddAdminRoleCommand extends AdminCommand {
     });
 
     try {
-      await this.authService.addAdminRoles([
-        { discordRoleId: role.id, roleName: role.name },
-      ]);
+      await this.authService.grantPermission(
+        toActor(interaction),
+        [
+          {
+            discordRoleId: role.id,
+            roleName: role.name,
+            guildId: interaction.guild?.id ?? null,
+          },
+        ],
+        "scrim_admin",
+      );
       await interaction.deleteReply();
       await interaction.followUp(`Scrim bot admin role <@&${role.id}> added`);
     } catch (e) {

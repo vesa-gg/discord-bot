@@ -1,9 +1,9 @@
+import { toActor } from "../../../../utility/utility";
 import { AdminCommand } from "../../../command";
 import { CustomInteraction } from "../../../interaction";
 import { AlertService } from "../../../../services/alert";
 import * as fs from "node:fs";
 import { GetSignupsHelper } from "../../../utility/get-signups";
-import { appConfig } from "../../../../config";
 import {
   ScrimSignup,
   SignupService,
@@ -12,9 +12,8 @@ import {
   Player,
   getPlayerOverstatUrl,
   MmrService,
+  MmrSeededTeam,
 } from "@vesa-gg/core";
-
-const MMR_SORT_THRESHOLD = appConfig.lobbySize * 2;
 
 export class GetSignupsCommand extends AdminCommand {
   constructor(
@@ -66,7 +65,10 @@ export class GetSignupsCommand extends AdminCommand {
 
     let mmrMap = new Map<string, number>();
     try {
-      mmrMap = await this.mmrService.getMmrMap(forceRefresh);
+      mmrMap = await this.mmrService.getMmrMap(
+        toActor(interaction),
+        forceRefresh,
+      );
     } catch (e) {
       await interaction.followUp({
         content: "Could not fetch MMR data, MMR columns will show n/a. " + e,
@@ -87,9 +89,10 @@ export class GetSignupsCommand extends AdminCommand {
       await interaction.editReply("Problem generating signups csv. " + e);
     }
 
-    if (mainList.length >= MMR_SORT_THRESHOLD) {
+    const seededTeams = this.signupService.seedLobbiesByMmr(mainList, mmrMap);
+    if (seededTeams) {
       try {
-        const mmrCsvName = this.generateMmrCsv(channelId, mainList, mmrMap);
+        const mmrCsvName = this.generateMmrCsv(channelId, seededTeams);
         files.push({ attachment: mmrCsvName, name: "signups-mmr.csv" });
         tempFiles.push(mmrCsvName);
       } catch (e) {
@@ -170,8 +173,7 @@ export class GetSignupsCommand extends AdminCommand {
   // string returned is the file location
   private generateMmrCsv(
     channelId: string,
-    mainList: ScrimSignup[],
-    mmrMap: Map<string, number>,
+    seededTeams: MmrSeededTeam[],
   ): string {
     const header =
       "missing_mmr_flag,team_name,team_mmr,team_discord_pings," +
@@ -180,70 +182,42 @@ export class GetSignupsCommand extends AdminCommand {
       "player3_name,player3_overstat_url,player3_mmr," +
       "prio";
 
-    const teamsWithMmr = mainList.map((team) =>
-      this.resolveTeamMmr(team, mmrMap),
-    );
-    teamsWithMmr.sort((a, b) => {
-      if (a.missingMmr !== b.missingMmr) {
-        return a.missingMmr ? -1 : 1;
-      }
-      return b.teamMmr - a.teamMmr;
-    });
-
     const columnCount = header.split(",").length;
     const lobbySeparator = (lobbyNum: number) =>
       `--- Lobby ${lobbyNum} ---` + ",".repeat(columnCount - 1);
 
     const rows: string[] = [];
-    teamsWithMmr.forEach(({ team, missingMmr, teamMmr, playerMmrs }, index) => {
-      if (index % appConfig.lobbySize === 0) {
-        rows.push(lobbySeparator(index / appConfig.lobbySize + 1));
-      }
-      const flag = missingMmr ? "UNKNOWN" : "";
-      const mmrDisplay = missingMmr ? "UNKNOWN" : teamMmr.toFixed(3);
-      const pings = team.players[0]
-        ? `${team.teamName} <@${team.players[0].discordId}>`
-        : team.teamName;
-      const playerCols = team.players.map((p, i) => {
-        const overstatUrl = p.overstatId
-          ? getPlayerOverstatUrl(p.overstatId)
-          : "";
-        const mmr =
-          playerMmrs[i] !== undefined ? playerMmrs[i]!.toFixed(3) : "n/a";
-        return `${p.displayName},${overstatUrl},${mmr}`;
-      });
-      const prioCol = `"${team.prio?.amount ?? 0}: ${team.prio?.reasons ?? ""}"`;
-      rows.push(
-        [flag, team.teamName, mmrDisplay, pings, ...playerCols, prioCol].join(
-          ",",
-        ),
-      );
-    });
+    seededTeams.forEach(
+      ({ team, lobby, missingMmr, teamMmr, playerMmrs }, index) => {
+        if (index === 0 || seededTeams[index - 1].lobby !== lobby) {
+          rows.push(lobbySeparator(lobby));
+        }
+        const flag = missingMmr ? "UNKNOWN" : "";
+        const mmrDisplay = missingMmr ? "UNKNOWN" : teamMmr.toFixed(3);
+        const pings = team.players[0]
+          ? `${team.teamName} <@${team.players[0].discordId}>`
+          : team.teamName;
+        const playerCols = team.players.map((p, i) => {
+          const overstatUrl = p.overstatId
+            ? getPlayerOverstatUrl(p.overstatId)
+            : "";
+          const mmr =
+            playerMmrs[i] !== undefined ? playerMmrs[i]!.toFixed(3) : "n/a";
+          return `${p.displayName},${overstatUrl},${mmr}`;
+        });
+        const prioCol = `"${team.prio?.amount ?? 0}: ${team.prio?.reasons ?? ""}"`;
+        rows.push(
+          [flag, team.teamName, mmrDisplay, pings, ...playerCols, prioCol].join(
+            ",",
+          ),
+        );
+      },
+    );
 
     const content = [header, ...rows].join("\n");
     const fileName = "temp-signup-mmr-" + channelId + ".csv";
     fs.writeFileSync(fileName, content);
     return fileName;
-  }
-
-  private resolveTeamMmr(
-    team: ScrimSignup,
-    mmrMap: Map<string, number>,
-  ): {
-    team: ScrimSignup;
-    missingMmr: boolean;
-    teamMmr: number;
-    playerMmrs: (number | undefined)[];
-  } {
-    const playerMmrs = team.players.map((p) =>
-      p.overstatId ? mmrMap.get(p.overstatId) : undefined,
-    );
-    const missingMmr =
-      team.players.length === 0 || playerMmrs.some((mmr) => mmr === undefined);
-    const known = playerMmrs.filter((mmr): mmr is number => mmr !== undefined);
-    const teamMmr =
-      known.length > 0 ? known.reduce((a, b) => a + b, 0) / known.length : 0;
-    return { team, missingMmr, teamMmr, playerMmrs };
   }
 
   private getPlayerCsvFields(player: Player, mmrMap: Map<string, number>) {

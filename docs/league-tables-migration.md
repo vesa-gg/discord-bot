@@ -1,5 +1,7 @@
 # League Tables — Production Migration Guide
 
+> **Historical.** This records how the league tables were added by hand before core owned the schema. Don't use it as a template: schema changes now go through migrations in [`core`](https://github.com/vesa-gg/core)'s `nhost/`, which deploy to production when merged to core's `main`. Never edit the production SQL editor or dashboard directly (see README, "Database changes").
+
 Run each step one at a time in the Nhost production SQL editor. Each step is self-contained — if one fails, nothing after it has run yet.
 
 After all SQL steps succeed, complete the Hasura tracking steps at the bottom.

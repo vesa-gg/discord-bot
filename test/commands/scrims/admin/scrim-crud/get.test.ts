@@ -53,20 +53,13 @@ describe("Get signups", () => {
     [options: string | InteractionEditReplyOptions | MessagePayload],
     string
   >;
-  let getSignupsSpy: SpyInstance<
-    Promise<{ mainList: ScrimSignup[]; waitList: ScrimSignup[] }>,
-    [discordChannelID: string, discordIdsWithScrimPass?: string[]],
-    any
-  >;
+  let getSignupsSpy: jest.SpiedFunction<SignupService["getSignups"]>;
   let getMembersWithScrimPassRoleSpy: SpyInstance<
     Promise<Role | null>,
     [id: Snowflake, options?: BaseFetchOptions],
     string
   >;
-  let getMmrMapSpy: SpyInstance<
-    Promise<Map<string, number>>,
-    [forceRefresh?: boolean]
-  >;
+  let getMmrMapSpy: jest.SpiedFunction<MmrService["getMmrMap"]>;
 
   const fakeDate = new Date();
 
@@ -161,6 +154,7 @@ describe("Get signups", () => {
   beforeAll(() => {
     basicInteraction = {
       channelId: "forum thread id",
+      member: { id: "admin id", displayName: "admin", roles: { cache: [] } },
       invisibleReply: jest.fn(),
       editReply: jest.fn(),
       followUp: jest.fn(),
@@ -177,6 +171,17 @@ describe("Get signups", () => {
     editReplySpy = jest.spyOn(basicInteraction, "editReply");
     followupSpy = jest.spyOn(basicInteraction, "followUp");
     getSignupsSpy = jest.spyOn(mockSignupService, "getSignups");
+    // Lobby seeding lives in core; run the real thing so the CSV tests see
+    // real lobbies (lobbySize 20, as in the mocked config above).
+    jest
+      .spyOn(mockSignupService, "seedLobbiesByMmr")
+      .mockImplementation((teams, mmrMap) =>
+        SignupService.prototype.seedLobbiesByMmr.call(
+          { lobbySize: 20 } as unknown as SignupService,
+          teams,
+          mmrMap,
+        ),
+      );
     const guild: Guild = basicInteraction.guild as Guild;
     // @ts-expect-error its trying to match the incorrect method
     getMembersWithScrimPassRoleSpy = jest.spyOn(guild.roles, "fetch");
@@ -287,7 +292,7 @@ describe("Get signups", () => {
   describe("MMR sorting", () => {
     it("should call mmr service with forceRefresh=false by default", async () => {
       await command.run(basicInteraction);
-      expect(getMmrMapSpy).toHaveBeenCalledWith(false);
+      expect(getMmrMapSpy).toHaveBeenCalledWith(expect.anything(), false);
     });
 
     it("should call mmr service with forceRefresh=true when refresh-mmr option is set", async () => {
@@ -295,7 +300,7 @@ describe("Get signups", () => {
         true,
       );
       await command.run(basicInteraction);
-      expect(getMmrMapSpy).toHaveBeenCalledWith(true);
+      expect(getMmrMapSpy).toHaveBeenCalledWith(expect.anything(), true);
     });
 
     it("should still generate priority csv and warn when mmr fetch fails", async () => {

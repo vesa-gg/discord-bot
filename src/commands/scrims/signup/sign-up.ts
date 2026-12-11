@@ -10,7 +10,7 @@ import {
   ScrimService,
   StaticValueService,
 } from "@vesa-gg/core";
-import { isGuildMember, toActor } from "../../../utility/utility";
+import { toActor } from "../../../utility/utility";
 import { AlertService } from "../../../services/alert";
 
 export class SignupCommand extends MemberCommand {
@@ -41,12 +41,6 @@ export class SignupCommand extends MemberCommand {
     const player2 = interaction.options.getUser("player2", true);
     const player3 = interaction.options.getUser("player3", true);
 
-    if (!isGuildMember(signupPlayer)) {
-      await interaction.reply(
-        "Team not signed up. Signup initiated by member that cannot be found. Contact admin",
-      );
-      return;
-    }
     await interaction.invisibleReply("Fetched all input, working on request");
 
     let signup: ScrimSignup;
@@ -54,7 +48,7 @@ export class SignupCommand extends MemberCommand {
       signup = await this.signupService.addTeam(
         channelId as string,
         teamName,
-        toActor(signupPlayer),
+        toActor(interaction),
         [player1, player2, player3],
       );
       await interaction.followUp(

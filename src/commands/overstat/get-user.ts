@@ -1,3 +1,4 @@
+import { toActor } from "../../utility/utility";
 import { AdminCommand } from "../command";
 import { CustomInteraction } from "../interaction";
 import { OverstatService, AuthService } from "@vesa-gg/core";
@@ -33,8 +34,10 @@ export class GetUserCommand extends AdminCommand {
     await interaction.editReply("Fetched all input, working on request");
 
     try {
-      const player =
-        await this.overstatService.getPlayerFromOverstatLink(overstatLink);
+      const player = await this.overstatService.getPlayerFromOverstatLink(
+        toActor(interaction),
+        overstatLink,
+      );
       if (!player) {
         await interaction.editReply(
           `No user found with overstat: ${overstatLink}`,

@@ -8,7 +8,7 @@ Tests that the `MirrorLeagueRepository` correctly writes to both Google Sheets (
 
 Before running any commands, confirm:
 
-1. Local Nhost is running (`nhost up`)
+1. Local Nhost is running from the [`core`](https://github.com/vesa-gg/core) repo (`npm run nhost` in core; this repo's `nhost/` is deprecated)
 2. An active league season exists in the DB with `signup_prio_end_date` in the future and `start_date` in the future
 3. Sheets credentials are configured and the signup, sub, and roster change sheets are accessible
 
@@ -174,7 +174,7 @@ Invalid overstat link:
 
 ### Test 4.1 — DB unreachable, Sheets still writes
 
-Stop local Nhost:
+Stop local Nhost (from core):
 ```
 nhost down
 ```
@@ -189,7 +189,7 @@ Then run:
 - An alert fires to the configured alert channel: `MirrorLeagueRepository: shadow writeSignup failed: ...`
 - Sheets gains a new row for Test Team Epsilon; DB does not
 
-Restart Nhost before continuing:
+Restart Nhost (from core) before continuing:
 ```
 nhost up
 ```

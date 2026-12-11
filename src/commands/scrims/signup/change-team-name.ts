@@ -3,7 +3,6 @@ import { CustomInteraction } from "../../interaction";
 import { MemberCommand } from "../../command";
 import { RosterService } from "@vesa-gg/core";
 import { AlertService } from "../../../services/alert";
-import { isGuildMember } from "../../../utility/utility";
 
 export class ChangeTeamNameCommand extends MemberCommand {
   inputNames = {
@@ -29,13 +28,6 @@ export class ChangeTeamNameCommand extends MemberCommand {
   }
 
   async run(interaction: CustomInteraction) {
-    if (!isGuildMember(interaction.member)) {
-      interaction.invisibleReply(
-        "Team name not changed. Member using the command not found",
-      );
-      return;
-    }
-
     const oldName = interaction.options.getString(
       this.inputNames.oldName,
       true,
@@ -49,7 +41,7 @@ export class ChangeTeamNameCommand extends MemberCommand {
 
     try {
       await this.rosterService.changeTeamName(
-        toActor(interaction.member),
+        toActor(interaction),
         interaction.channelId,
         oldName,
         newName,

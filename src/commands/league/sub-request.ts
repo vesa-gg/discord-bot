@@ -1,10 +1,10 @@
 import { MemberCommand } from "../command";
 import { CustomInteraction } from "../interaction";
-import { isGuildMember } from "../../utility/utility";
 import {
-  OverstatService,
   VesaDivision,
   LeagueService,
+  LeaguePlayer,
+  OverstatService,
   StaticValueService,
   omitKey,
 } from "@vesa-gg/core";
@@ -32,8 +32,8 @@ export class LeagueSubRequestCommand extends MemberCommand {
 
   constructor(
     alertService: AlertService,
-    private overstatService: OverstatService,
     private leagueService: LeagueService,
+    private overstatService: OverstatService,
     private staticValueService: StaticValueService,
   ) {
     super(alertService, "sub-request", "Request a sub");
@@ -115,16 +115,6 @@ export class LeagueSubRequestCommand extends MemberCommand {
       true,
     );
 
-    if (
-      playerInDivision !== VesaDivision.None &&
-      playerInDivision < teamDivision
-    ) {
-      await interaction.invisibleReply(
-        `Sub request not made. The player subbing in is in ${VesaDivision[playerInDivision]} which is a higher division than the team's division (${VesaDivision[teamDivision]}).`,
-      );
-      return;
-    }
-
     const requestedByMember = interaction.member;
     const playerOut = interaction.options.getUser(
       this.inputNames.playerOutInputNames.user,
@@ -134,73 +124,55 @@ export class LeagueSubRequestCommand extends MemberCommand {
       this.inputNames.playerInInputNames.user,
       true,
     );
-    let playerOutOverstat: string | undefined;
-    let playerInOverstat: string | undefined;
-
-    const playerOutOverstatInput = interaction.options.getString(
-      this.inputNames.playerOutInputNames.overstatLink,
-    );
-    try {
-      playerOutOverstat = await LeagueCommandHelper.VALIDATE_OVERSTAT_LINK(
-        playerOut,
-        playerOutOverstatInput ?? "none",
-        this.overstatService,
-      );
-    } catch (e) {
-      await interaction.invisibleReply(
-        `Sub request not made. The overstat link provided for the player subbing out is not valid.\n` +
-          e,
-      );
-      return;
-    }
-    if (playerOutOverstat === undefined && playerOutOverstatInput === null) {
-      await interaction.invisibleReply(
-        `Sub request not made. No overstat link found for the player being subbed out. Please retry the command with the player-out-overstat-link filled in or write "None" if they do not have one.`,
-      );
-      return;
-    }
-
-    try {
-      playerInOverstat = await LeagueCommandHelper.VALIDATE_OVERSTAT_LINK(
-        playerIn,
-        interaction.options.getString(
-          this.inputNames.playerInInputNames.overstatLink,
-          true,
-        ),
-        this.overstatService,
-      );
-    } catch (e) {
-      await interaction.invisibleReply(
-        `Sub request not made. Overstat link provided for player subbing in is not valid.\n` +
-          e,
-      );
-      return;
-    }
-
     const additionalComments =
       interaction.options.getString(this.inputNames.additionalComments) ?? "";
 
-    if (!isGuildMember(requestedByMember)) {
-      await interaction.invisibleReply(
-        "Sub request not made. Request initiated by member that cannot be found. Contact admin",
-      );
-      return;
-    }
+    const playerOutInput: LeaguePlayer = {
+      name: playerOut.displayName,
+      discordId: playerOut.id,
+      overstatLink:
+        interaction.options.getString(
+          this.inputNames.playerOutInputNames.overstatLink,
+        ) ?? undefined,
+    };
+    const playerInInput: LeaguePlayer = {
+      name: playerIn.displayName,
+      discordId: playerIn.id,
+      overstatLink: interaction.options.getString(
+        this.inputNames.playerInInputNames.overstatLink,
+        true,
+      ),
+    };
 
     await interaction.deferReply();
 
     const subApprovalRoleId =
       await this.staticValueService.getSubApprovalRoleId();
     const roleMention = subApprovalRoleId ? `\n<@&${subApprovalRoleId}>` : "";
-    const playerOutOverstatText = playerOutOverstat
-      ? ` [Overstat](<${playerOutOverstat}>)`
-      : "";
-    const playerInOverstatText = playerInOverstat
-      ? ` [Overstat](<${playerInOverstat}>)`
-      : "";
+    const overstatText = (link?: string) =>
+      link && link.toLowerCase() !== "none" ? ` [Overstat](<${link}>)` : "";
 
+    // Placement-week subs are handled by admins directly and aren't written
+    // to the sheet, so the league rules don't apply. The overstat links are
+    // still checked (valid, and matching any stored link), and a first link
+    // given for a player is saved.
     if (weekNumber <= WeekNumbers.PlacementDay4) {
-      const discordReplyMessage = `Sub requested for __${teamName}__ (${VesaDivision[teamDivision]})\nSubbing out <@${playerOut.id}>${playerOutOverstatText}\nSubbing in <@${playerIn.id}>${playerInOverstatText}\nRequested week: ${WeekNumbers[weekNumber]}${roleMention}`;
+      let resolvedOut: LeaguePlayer;
+      let resolvedIn: LeaguePlayer;
+      try {
+        [resolvedOut, resolvedIn] =
+          await this.overstatService.resolvePlayerOverstatLinks([
+            playerOutInput,
+            playerInInput,
+          ]);
+      } catch (e) {
+        await LeagueCommandHelper.REPLY_PRIVATELY(
+          interaction,
+          `Sub request not made. ${LeagueCommandHelper.WITH_DISCORD_HINT(e)}`,
+        );
+        return;
+      }
+      const discordReplyMessage = `Sub requested for __${teamName}__ (${VesaDivision[teamDivision]})\nSubbing out <@${playerOut.id}>${overstatText(resolvedOut.overstatLink)}\nSubbing in <@${playerIn.id}>${overstatText(resolvedIn.overstatLink)}\nRequested week: ${WeekNumbers[weekNumber]}${roleMention}`;
       await interaction.followUp(discordReplyMessage);
       return;
     }
@@ -210,19 +182,17 @@ export class LeagueSubRequestCommand extends MemberCommand {
         VesaDivision[teamDivision],
         teamName,
         WeekNumbers[weekNumber],
-        {
-          name: playerOut.displayName,
-          discordId: playerOut.id,
-          overstatLink: playerOutOverstat,
-        },
-        {
-          name: playerIn.displayName,
-          discordId: playerIn.id,
-          overstatLink: playerInOverstat,
-        },
+        playerOutInput,
+        playerInInput,
         VesaDivision[playerInDivision],
         requestedByMember,
         additionalComments,
+      );
+      const playerOutOverstatText = overstatText(
+        subResult.playerOut.overstatLink,
+      );
+      const playerInOverstatText = overstatText(
+        subResult.playerIn.overstatLink,
       );
       if (subResult.rowNumber === null && subResult.sheetUrl !== null) {
         await interaction.followUp(
@@ -235,13 +205,16 @@ export class LeagueSubRequestCommand extends MemberCommand {
         const discordReplyMessage = `Sub requested for __${teamName}__ (${VesaDivision[teamDivision]})\nSubbing out <@${playerOut.id}>${playerOutOverstatText}\nSubbing in <@${playerIn.id}>${playerInOverstatText}\nRequested week: ${WeekNumbers[weekNumber]}${sheetInfo}${roleMention}`;
         await interaction.followUp(discordReplyMessage);
       }
-      if (!playerInOverstat) {
+      if (!subResult.playerIn.overstatLink) {
         await interaction.followUp(
           `<@${requestedByMember.id}> No overstat provided for the player subbing in, please reply to this message with screenshots of the entire screen showing their ranked stats from the last two seasons in this channel.`,
         );
       }
     } catch (e) {
-      await interaction.followUp(`Sub request not made. ${e}`);
+      await LeagueCommandHelper.REPLY_PRIVATELY(
+        interaction,
+        `Sub request not made. ${LeagueCommandHelper.WITH_DISCORD_HINT(e)}`,
+      );
     }
   }
 }

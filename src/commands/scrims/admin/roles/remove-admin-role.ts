@@ -1,3 +1,4 @@
+import { toActor } from "../../../../utility/utility";
 import { AdminCommand } from "../../../command";
 import { CustomInteraction } from "../../../interaction";
 import { AuthService } from "@vesa-gg/core";
@@ -22,7 +23,11 @@ export class RemoveAdminRoleCommand extends AdminCommand {
     });
 
     try {
-      await this.authService.removeAdminRoles([role.id]);
+      await this.authService.revokePermission(
+        toActor(interaction),
+        [role.id],
+        "scrim_admin",
+      );
       await interaction.deleteReply();
       await interaction.followUp(`Scrim bot admin role <@&${role.id}> removed`);
     } catch (e) {

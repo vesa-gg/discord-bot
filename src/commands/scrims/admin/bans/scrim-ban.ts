@@ -1,7 +1,8 @@
+import { toActor } from "../../../../utility/utility";
 import { AdminCommand } from "../../../command";
 import { CustomInteraction } from "../../../interaction";
 import { AlertService } from "../../../../services/alert";
-import { BanService, setEasternHours, AuthService } from "@vesa-gg/core";
+import { BanService, inclusiveEasternRange, AuthService } from "@vesa-gg/core";
 
 export class ScrimBanCommand extends AdminCommand {
   inputNames = {
@@ -43,9 +44,10 @@ export class ScrimBanCommand extends AdminCommand {
     const user2 = interaction.options.getUser(this.inputNames.user2);
     const user3 = interaction.options.getUser(this.inputNames.user3);
     const reason = interaction.options.getString(this.inputNames.reason, true);
-    const startDate =
-      interaction.options.getDateTime(this.inputNames.startDate) ?? new Date();
-    let endDate = interaction.options.getDateTime(
+    const pickedStartDate = interaction.options.getDateTime(
+      this.inputNames.startDate,
+    );
+    const lastDay = interaction.options.getDateTime(
       this.inputNames.endDate,
       true,
     );
@@ -54,13 +56,22 @@ export class ScrimBanCommand extends AdminCommand {
       content: "Fetched all input and working on your request!",
     });
 
-    // end date is inclusive
-    endDate = setEasternHours(endDate, 23, 59, 59);
-
     const users = [user1, user2, user3].filter((user) => !!user);
+    let startDate: Date;
+    let endDate: Date;
     let dbIds: string[];
     try {
-      dbIds = await this.banService.addBans(users, startDate, endDate, reason);
+      ({ startDate, endDate } = inclusiveEasternRange(
+        lastDay,
+        pickedStartDate,
+      ));
+      dbIds = await this.banService.addBans(
+        toActor(interaction),
+        users,
+        startDate,
+        endDate,
+        reason,
+      );
     } catch (e) {
       await interaction.editReply("Error while executing scrim ban: " + e);
       return;

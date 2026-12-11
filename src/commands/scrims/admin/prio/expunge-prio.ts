@@ -1,3 +1,4 @@
+import { toActor } from "../../../../utility/utility";
 import { AdminCommand } from "../../../command";
 import { CustomInteraction } from "../../../interaction";
 import { AuthService, PrioService } from "@vesa-gg/core";
@@ -41,7 +42,10 @@ export class ExpungePrioCommand extends AdminCommand {
       (prio) => prio !== null,
     );
     try {
-      const expungedPrios = await this.prioService.expungePlayerPrio(prios);
+      const expungedPrios = await this.prioService.expungePlayerPrio(
+        toActor(interaction),
+        prios,
+      );
       const expungeMessageArray = expungedPrios.map(
         (prio) =>
           `Expunged prio of ${prio.amount} on player <@${prio.playerDiscordId}> (${prio.playerDisplayName}) that was set to end on ${this.formatDate(prio.endDate)}`,

@@ -1,43 +1,34 @@
-import { User } from "discord.js";
-import { OverstatService } from "@vesa-gg/core";
+import { CustomInteraction } from "../interaction";
 
 export class LeagueCommandHelper {
-  // throws if provided link is illegal or if provided link does not match link for that user in db, otherwise returns valid link, if "none" provided attempts to fetch from db. Sends undefined if it can't fetch it
-  static async VALIDATE_OVERSTAT_LINK(
-    user: User,
-    overstatLink: string,
-    overstatService: OverstatService,
-  ): Promise<string | undefined> {
-    let linkToReturn: string | undefined;
-    if (overstatLink.toLowerCase() === "none") {
-      try {
-        linkToReturn = await overstatService.getPlayerOverstat(user);
-      } catch {
-        linkToReturn = undefined;
-        console.log(
-          "No overstat provided and none found in db for " + user.displayName,
-        );
-      }
-    } else {
-      // will throw an error if link is invalid
-      overstatService.validateLinkUrl(overstatLink);
-      let dbOverstatLink;
-      try {
-        dbOverstatLink = await overstatService.getPlayerOverstat(user);
-      } catch {
-        await overstatService.addPlayerOverstatLink(user, overstatLink);
-      }
-      if (
-        dbOverstatLink &&
-        overstatService.getPlayerId(overstatLink) !==
-          overstatService.getPlayerId(dbOverstatLink)
-      ) {
-        throw new Error(
-          `Overstat provided for ${user.displayName} does not match link previously provided with /link-overstat command`,
-        );
-      }
-      linkToReturn = overstatLink;
+  /**
+   * Core's errors are written for any consumer. Adds the Discord way to fix
+   * an overstat mismatch, which only makes sense in the bot.
+   */
+  static WITH_DISCORD_HINT(e: unknown): string {
+    if (
+      e instanceof Error &&
+      e.message.includes("does not match the overstat already linked")
+    ) {
+      return `${e}. Only the player or an admin can change a linked overstat, with the /link-overstat command`;
     }
-    return linkToReturn;
+    return `${e}`;
+  }
+
+  /**
+   * Reports a failed league command privately. The command has already
+   * deferred (a public "thinking" message), so that is removed and the
+   * reason sent as a follow-up only the user can see.
+   */
+  static async REPLY_PRIVATELY(
+    interaction: CustomInteraction,
+    message: string,
+  ): Promise<void> {
+    try {
+      await interaction.deleteReply();
+    } catch (e) {
+      console.error("Could not delete deferred reply", e);
+    }
+    await interaction.followUp({ content: message, ephemeral: true });
   }
 }

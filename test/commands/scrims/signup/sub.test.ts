@@ -182,24 +182,5 @@ describe("Sub player", () => {
         "Sub not made. Error: DB Failure",
       );
     });
-
-    it("should not sub player because member is null", async () => {
-      const noMemberInteraction = {
-        member: null,
-        invisibleReply: jest.fn(),
-      } as unknown as CustomInteraction;
-      replySpy = jest.spyOn(
-        noMemberInteraction,
-        "invisibleReply",
-      ) as SpyInstance<
-        Promise<InteractionResponse<boolean>>,
-        [reply: string | InteractionReplyOptions | MessagePayload],
-        string
-      >;
-      await command.run(noMemberInteraction);
-      expect(replySpy).toHaveBeenCalledWith(
-        "Sub not made. Member using the command not found",
-      );
-    });
   });
 });

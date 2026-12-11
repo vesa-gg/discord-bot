@@ -12,7 +12,7 @@ import { AddPrioCommand } from "../../../../../src/commands/scrims/admin/prio/ad
 import { CustomInteraction } from "../../../../../src/commands/interaction";
 import { AlertService } from "../../../../../src/services/alert";
 import { provideMagickalMock } from "../../../../mocks/magickal-mock";
-import { AuthService, PrioService, DiscordUserRef } from "@vesa-gg/core";
+import { Actor, AuthService, PrioService, DiscordUserRef } from "@vesa-gg/core";
 
 describe("Add prio", () => {
   // this is supposed to be a Snowflake but I don't want to mock it strings work just fine
@@ -20,7 +20,16 @@ describe("Add prio", () => {
   let basicInteraction: CustomInteraction;
   let singleUserInteraction: CustomInteraction;
 
-  let setPlayerPrioSpy: jest.SpiedFunction<PrioService["setPlayerPrio"]>;
+  let addPrioSpy: jest.SpiedFunction<PrioService["addPrio"]>;
+  type PrioInput = Parameters<PrioService["addPrio"]>[2];
+  const prioResult = (
+    prioIds: string[],
+    startDate = new Date("2025-01-12T00:00:00-05:00"),
+  ) => ({
+    prioIds,
+    startDate,
+    endDate: new Date("2025-01-13T23:59:59-05:00"),
+  });
   let member: GuildMember;
   const supreme: User = { displayName: "Supreme", id: "1" } as unknown as User;
   let editReplySpy: SpyInstance<
@@ -46,8 +55,8 @@ describe("Add prio", () => {
     );
 
     member = {
-      roles: {},
-    } as GuildMember;
+      roles: { cache: [] },
+    } as unknown as GuildMember;
 
     let singleUserInteractionGetUserCount = 0;
 
@@ -115,28 +124,24 @@ describe("Add prio", () => {
     followUpSpy = jest.spyOn(basicInteraction, "followUp");
     followUpSpy.mockClear();
 
-    setPlayerPrioSpy = jest.spyOn(mockPrioService, "setPlayerPrio");
-    setPlayerPrioSpy.mockClear();
-    setPlayerPrioSpy.mockReturnValue(Promise.resolve([]));
+    addPrioSpy = jest.spyOn(mockPrioService, "addPrio");
+    addPrioSpy.mockClear();
+    addPrioSpy.mockResolvedValue(prioResult([]));
   });
 
   it("Should add prio to 1 user", async () => {
     const fakeDate = new Date("2024-12-14T22:30:00-05:00");
-    jest.useFakeTimers();
-    jest.setSystemTime(fakeDate);
 
-    setPlayerPrioSpy.mockImplementation(
-      (
-        prioUsers: DiscordUserRef[],
-        _: Date,
-        __: Date,
-        amount: number,
-        reason: string,
-      ) => {
+    addPrioSpy.mockImplementation(
+      (_actor: Actor, prioUsers: DiscordUserRef[], prio: PrioInput) => {
         expect(prioUsers).toEqual([supreme]);
-        expect(amount).toEqual(-400);
-        expect(reason).toEqual("Prio reason");
-        return Promise.resolve(["db id"]);
+        expect(prio).toEqual({
+          lastDay: new Date("2025-01-13T00:00:00-05:00"),
+          startDate: null,
+          amount: -400,
+          reason: "Prio reason",
+        });
+        return Promise.resolve(prioResult(["db id"], fakeDate));
       },
     );
 
@@ -145,24 +150,21 @@ describe("Add prio", () => {
     expect(followUpSpy).toHaveBeenCalledWith(
       `Added -400 prio to 1 player from <t:${Math.floor(fakeDate.valueOf() / 1000)}:f> to <t:${Math.floor(new Date("2025-01-13T23:59:59-05:00").valueOf() / 1000)}:f>\nReason: Prio reason.\nID's:\n<@1> prio id: db id\nAdded by <@command invoker>`,
     );
-    // if this is failing, and you haven't changed the amount of assertions, take a look a little higher in the log to see if the setPlayerPrioSpy was called with differing values
-    expect.assertions(4);
-    jest.setSystemTime(jest.getRealSystemTime());
+    // if this is failing, and you haven't changed the amount of assertions, take a look a little higher in the log to see if the addPrioSpy was called with differing values
+    expect.assertions(3);
   });
 
   it("Should add prio to multiple users", async () => {
-    setPlayerPrioSpy.mockImplementation(
-      (
-        prioUsers: DiscordUserRef[],
-        _: Date,
-        __: Date,
-        amount: number,
-        reason: string,
-      ) => {
+    addPrioSpy.mockImplementation(
+      (_actor: Actor, prioUsers: DiscordUserRef[], prio: PrioInput) => {
         expect(prioUsers).toEqual([supreme, supreme, supreme]);
-        expect(amount).toEqual(-400);
-        expect(reason).toEqual("Prio reason");
-        return Promise.resolve(["db id", "db id 2", "db id 3"]);
+        expect(prio).toEqual({
+          lastDay: new Date("2025-01-13T00:00:00-05:00"),
+          startDate: new Date("2025-01-12T00:00:00-05:00"),
+          amount: -400,
+          reason: "Prio reason",
+        });
+        return Promise.resolve(prioResult(["db id", "db id 2", "db id 3"]));
       },
     );
 
@@ -171,12 +173,12 @@ describe("Add prio", () => {
     expect(followUpSpy).toHaveBeenCalledWith(
       `Added -400 prio to 3 players from ${command.formatDate(new Date("2025-01-12T00:00:00-05:00"))} to ${command.formatDate(new Date("2025-01-13T23:59:59-05:00"))}\nReason: Prio reason.\nID's:\n<@1> prio id: db id\n<@1> prio id: db id 2\n<@1> prio id: db id 3\nAdded by <@command invoker>`,
     );
-    // if this is failing, and you haven't changed the amount of assertions, take a look a little higher in the log to see if the setPlayerPrioSpy was called with differing values
-    expect.assertions(4);
+    // if this is failing, and you haven't changed the amount of assertions, take a look a little higher in the log to see if the addPrioSpy was called with differing values
+    expect.assertions(3);
   });
 
   it("Should reply with an error if setPrio fails", async () => {
-    setPlayerPrioSpy.mockImplementation(() => {
+    addPrioSpy.mockImplementation(() => {
       return Promise.reject("The database fell asleep");
     });
 

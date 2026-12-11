@@ -97,9 +97,11 @@ describe("abstract command", () => {
     runSpy = jest.spyOn(adminCommand, "run");
 
     jest
-      .spyOn(authMock, "memberIsAdmin")
-      .mockImplementation((roleIds) =>
-        Promise.resolve(roleIds.includes("authorized")),
+      .spyOn(authMock, "can")
+      .mockImplementation((actor, permission) =>
+        Promise.resolve(
+          permission === "scrim_admin" && actor.roleIds.includes("authorized"),
+        ),
       );
   });
 

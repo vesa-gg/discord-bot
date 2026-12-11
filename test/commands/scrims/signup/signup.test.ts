@@ -287,21 +287,5 @@ describe("Sign up", () => {
         "Team not signed up. Error: DB Failure",
       );
     });
-
-    it("should not create scrim because the command member does not exist", async () => {
-      const errorInteraction = {
-        reply: jest.fn(),
-        options: {
-          getUser: jest.fn(),
-          getString: jest.fn(),
-        },
-        member: undefined,
-      } as unknown as CustomInteraction;
-      replySpy = jest.spyOn(errorInteraction, "reply");
-      await command.run(errorInteraction);
-      expect(replySpy).toHaveBeenCalledWith(
-        "Team not signed up. Signup initiated by member that cannot be found. Contact admin",
-      );
-    });
   });
 });

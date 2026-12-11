@@ -10,18 +10,14 @@ import { CustomInteraction } from "../../../../../src/commands/interaction";
 import { ExpungePrioCommand } from "../../../../../src/commands/scrims/admin/prio/expunge-prio";
 import { AlertService } from "../../../../../src/services/alert";
 import { provideMagickalMock } from "../../../../mocks/magickal-mock";
-import { ExpungedPlayerPrio, PrioService, AuthService } from "@vesa-gg/core";
+import { PrioService, AuthService } from "@vesa-gg/core";
 
 describe("Expunge prio", () => {
   // this is supposed to be a Snowflake but I don't want to mock it strings work just fine
   const channelId = "some id" as unknown as Snowflake;
   let basicInteraction: CustomInteraction;
   let singleIdInteraction: CustomInteraction;
-  let expungePrioSpy: SpyInstance<
-    Promise<ExpungedPlayerPrio[]>,
-    [prioIds: string[]],
-    string
-  >;
+  let expungePrioSpy: jest.SpiedFunction<PrioService["expungePlayerPrio"]>;
   let member: GuildMember;
   const prioDbId = "prio db id";
   let followUpSpy: SpyInstance<
@@ -36,8 +32,8 @@ describe("Expunge prio", () => {
 
   beforeAll(() => {
     member = {
-      roles: {},
-    } as GuildMember;
+      roles: { cache: [] },
+    } as unknown as GuildMember;
     basicInteraction = {
       options: {
         getString: () => prioDbId,
@@ -83,7 +79,7 @@ describe("Expunge prio", () => {
 
   it("Should expunge prio for multiple users", async () => {
     const endDate = new Date("2024-12-14");
-    expungePrioSpy.mockImplementation((prioIds: string[]) => {
+    expungePrioSpy.mockImplementation((_actor, prioIds: string[]) => {
       expect(prioIds).toEqual([prioDbId, prioDbId, prioDbId]);
       return Promise.resolve([
         {
@@ -142,7 +138,11 @@ describe("Expunge prio", () => {
     expect(followUpSpy).toHaveBeenCalledWith(
       `Expunged prio of -400 on player <@discordid> (TheHeuman) that was set to end on <t:1734134400:f>`,
     );
-    expect(expungePrioSpy).toHaveBeenCalledWith([prioDbId, prioDbId, prioDbId]);
+    expect(expungePrioSpy).toHaveBeenCalledWith(expect.anything(), [
+      prioDbId,
+      prioDbId,
+      prioDbId,
+    ]);
   });
 
   describe("errors", () => {
