@@ -55,7 +55,7 @@ export const scrimCommands: Command[] = [
   new AddPrioCommand(alertService, authService, prioService),
   new ExpungePrioCommand(alertService, authService, prioService),
 
-  new ScrimBanCommand(alertService, authService, banService),
+  new ScrimBanCommand(alertService, authService, signupsService),
   new ExpungeBanCommand(alertService, authService, banService),
 
   new CreateScrimCommand(
