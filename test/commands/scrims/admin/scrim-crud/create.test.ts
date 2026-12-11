@@ -31,11 +31,7 @@ describe("Create scrim", () => {
     [reply: string | InteractionReplyOptions | MessagePayload],
     string
   >;
-  let signupsCreateScrimSpy: SpyInstance<
-    Promise<string>,
-    [discordChannelID: string, dateTime: Date, scrimType?: ScrimType],
-    any
-  >;
+  let signupsCreateScrimSpy: jest.SpiedFunction<ScrimService["createScrim"]>;
   const channelCreatedSpy = jest.fn();
   const channelDeleteSpy = jest.fn();
 
@@ -50,8 +46,8 @@ describe("Create scrim", () => {
 
   beforeAll(() => {
     member = {
-      roles: {},
-    } as GuildMember;
+      roles: { cache: [] },
+    } as unknown as GuildMember;
     const forumChannel = {
       threads: {
         create: (options: {
@@ -141,6 +137,7 @@ describe("Create scrim", () => {
       "Scrim date: <t:1731718800:t>\nDraft time: <t:1731717000:t>\nLobby post time: <t:1731711600:t>\nLow prio time: <t:1731713400:t>\nscrim signup instruction text",
     );
     expect(signupsCreateScrimSpy).toHaveBeenCalledWith(
+      expect.anything(),
       "forum thread id",
       fakeScrimDate,
       ScrimType.regular,
@@ -158,6 +155,7 @@ describe("Create scrim", () => {
     const leagueFollowUpSpy = jest.spyOn(leagueInteraction, "followUp");
     await command.run(leagueInteraction);
     expect(signupsCreateScrimSpy).toHaveBeenCalledWith(
+      expect.anything(),
       "forum thread id",
       fakeScrimDate,
       ScrimType.league,

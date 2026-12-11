@@ -17,13 +17,7 @@ describe("Expunge ban", () => {
   const channelId = "some id" as unknown as Snowflake;
   let basicInteraction: CustomInteraction;
   let singleIdInteraction: CustomInteraction;
-  let expungeBanSpy: SpyInstance<
-    Promise<
-      { playerDiscordId: string; playerDisplayName: string; endDate: Date }[]
-    >,
-    [banIds: string[]],
-    string
-  >;
+  let expungeBanSpy: jest.SpiedFunction<BanService["expungeBans"]>;
   let member: GuildMember;
   const banDbId = "ban db id";
   let followUpSpy: SpyInstance<
@@ -38,8 +32,8 @@ describe("Expunge ban", () => {
 
   beforeAll(() => {
     member = {
-      roles: {},
-    } as GuildMember;
+      roles: { cache: [] },
+    } as unknown as GuildMember;
     basicInteraction = {
       options: {
         getString: () => banDbId,
@@ -85,7 +79,7 @@ describe("Expunge ban", () => {
 
   it("Should expunge bans for multiple users", async () => {
     const endDate = new Date("2024-12-14");
-    expungeBanSpy.mockImplementation((banIds: string[]) => {
+    expungeBanSpy.mockImplementation((_actor, banIds: string[]) => {
       expect(banIds).toEqual([banDbId, banDbId, banDbId]);
       return Promise.resolve([
         {
@@ -134,7 +128,11 @@ describe("Expunge ban", () => {
     expect(followUpSpy).toHaveBeenCalledWith(
       `Expunged ban on player <@discordid> (TheHeuman) that was set to end on <t:1734134400:f>`,
     );
-    expect(expungeBanSpy).toHaveBeenCalledWith([banDbId, banDbId, banDbId]);
+    expect(expungeBanSpy).toHaveBeenCalledWith(expect.anything(), [
+      banDbId,
+      banDbId,
+      banDbId,
+    ]);
   });
 
   describe("errors", () => {

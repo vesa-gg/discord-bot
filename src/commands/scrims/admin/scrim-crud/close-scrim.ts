@@ -1,3 +1,4 @@
+import { toActor } from "../../../../utility/utility";
 import { AdminCommand } from "../../../command";
 import { CustomInteraction } from "../../../interaction";
 import { ScrimService, AuthService } from "@vesa-gg/core";
@@ -31,7 +32,7 @@ export class CloseScrimCommand extends AdminCommand {
     });
 
     try {
-      await this.scrimService.closeScrim(channel.id);
+      await this.scrimService.closeScrim(toActor(interaction), channel.id);
     } catch (error) {
       await interaction.editReply("Scrim not closed. " + error);
       return;

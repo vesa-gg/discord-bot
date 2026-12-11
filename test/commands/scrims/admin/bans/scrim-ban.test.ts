@@ -12,7 +12,7 @@ import { ScrimBanCommand } from "../../../../../src/commands/scrims/admin/bans/s
 import { CustomInteraction } from "../../../../../src/commands/interaction";
 import { AlertService } from "../../../../../src/services/alert";
 import { provideMagickalMock } from "../../../../mocks/magickal-mock";
-import { AuthService, BanService, DiscordUserRef } from "@vesa-gg/core";
+import { Actor, AuthService, BanService, DiscordUserRef } from "@vesa-gg/core";
 
 describe("Scrim ban", () => {
   // this is supposed to be a Snowflake but I don't want to mock it strings work just fine
@@ -46,8 +46,8 @@ describe("Scrim ban", () => {
     );
 
     member = {
-      roles: {},
-    } as GuildMember;
+      roles: { cache: [] },
+    } as unknown as GuildMember;
 
     let singleUserInteractionGetUserCount = 0;
 
@@ -126,7 +126,13 @@ describe("Scrim ban", () => {
     jest.setSystemTime(fakeDate);
 
     addBanSpy.mockImplementation(
-      (usersToBan: DiscordUserRef[], _: Date, __: Date, reason: string) => {
+      (
+        _actor: Actor,
+        usersToBan: DiscordUserRef[],
+        _: Date,
+        __: Date,
+        reason: string,
+      ) => {
         expect(usersToBan).toEqual([supreme]);
         expect(reason).toEqual("Ban reason");
         return Promise.resolve(["db id"]);
@@ -145,7 +151,13 @@ describe("Scrim ban", () => {
 
   it("Should ban multiple users", async () => {
     addBanSpy.mockImplementation(
-      (usersToBan: DiscordUserRef[], _: Date, __: Date, reason: string) => {
+      (
+        _actor: Actor,
+        usersToBan: DiscordUserRef[],
+        _: Date,
+        __: Date,
+        reason: string,
+      ) => {
         expect(usersToBan).toEqual([supreme, supreme, supreme]);
         expect(reason).toEqual("Ban reason");
         return Promise.resolve(["db id", "db id 2", "db id 3"]);

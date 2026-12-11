@@ -1,3 +1,4 @@
+import { toActor } from "../../../../utility/utility";
 import { AdminCommand } from "../../../command";
 import { CustomInteraction } from "../../../interaction";
 import { AuthService } from "@vesa-gg/core";
@@ -23,6 +24,7 @@ export class AddAdminRoleCommand extends AdminCommand {
 
     try {
       await this.authService.grantPermission(
+        toActor(interaction),
         [
           {
             discordRoleId: role.id,

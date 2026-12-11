@@ -239,13 +239,10 @@ export class LeagueSignupCommand extends MemberCommand {
       });
 
       let additionalInfo = "";
-      const currentDate = new Date();
-      if (new Date(signupResult.seasonInfo.startDate) < currentDate) {
+      if (signupResult.timing === "season_started") {
         additionalInfo =
           "\nThe season is already ongoing, the team will be placed on the waitlist to fill in for teams that drop out.";
-      } else if (
-        new Date(signupResult.seasonInfo.signupPrioEndDate) < currentDate
-      ) {
+      } else if (signupResult.timing === "after_prio_window") {
         additionalInfo = "\nSignup occurred after the priority window ended.";
       }
 

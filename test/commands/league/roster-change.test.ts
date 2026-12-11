@@ -12,12 +12,14 @@ import { RosterChangeCommand } from "../../../src/commands/league/roster-change"
 import {
   getPlayerOverstatUrl,
   OverstatService,
+  AuthService,
   LeagueService,
   DB,
   StaticValueService,
 } from "@vesa-gg/core";
 import { AlertService } from "../../../src/services/alert";
 import { provideMagickalMock } from "../../mocks/magickal-mock";
+import { routeResolveThroughGetPlayerOverstat } from "../../mocks/overstat-resolve.mock";
 
 describe("Roster change", () => {
   let basicInteraction: CustomInteraction;
@@ -117,9 +119,10 @@ describe("Roster change", () => {
     jest
       .spyOn(mockOverstatService, "getPlayerId")
       .mockImplementation((overstatLink) => {
-        return new OverstatService(undefined as unknown as DB).getPlayerId(
-          overstatLink,
-        );
+        return new OverstatService(
+          undefined as unknown as DB,
+          undefined as unknown as AuthService,
+        ).getPlayerId(overstatLink);
       });
     getPlayerOverstatSpy = jest.spyOn(mockOverstatService, "getPlayerOverstat");
     getPlayerOverstatSpy.mockImplementation((user) =>
@@ -136,6 +139,7 @@ describe("Roster change", () => {
     jest
       .spyOn(mockStaticValueService, "getSubApprovalRoleId")
       .mockResolvedValue("sub-approval-role-id");
+    routeResolveThroughGetPlayerOverstat(mockOverstatService);
   });
 
   beforeEach(() => {
@@ -311,7 +315,7 @@ describe("Roster change", () => {
         });
       await command.run(interactionWithPlayerOutOverstat);
       expect(invisibleReplySpy).toHaveBeenCalledWith(
-        `Roster change not made. The overstat link provided for the player being removed is not valid.\nError: Not a link to a player overview.`,
+        `Roster change not made. The overstat link provided for the player being removed is not valid.\nError: Invalid overstat link for Player 1: Not a link to a player overview.`,
       );
     });
   });
@@ -333,7 +337,7 @@ describe("Roster change", () => {
         });
       await command.run(basicInteraction);
       expect(invisibleReplySpy).toHaveBeenCalledWith(
-        `Roster change not made. Overstat link provided for player being added is not valid.\nError: Not a link to a player overview.`,
+        `Roster change not made. Overstat link provided for player being added is not valid.\nError: Invalid overstat link for Player 2: Not a link to a player overview.`,
       );
     });
 

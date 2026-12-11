@@ -12,12 +12,14 @@ import { LeagueSubRequestCommand } from "../../../src/commands/league/sub-reques
 import {
   getPlayerOverstatUrl,
   OverstatService,
+  AuthService,
   LeagueService,
   DB,
   StaticValueService,
 } from "@vesa-gg/core";
 import { AlertService } from "../../../src/services/alert";
 import { provideMagickalMock } from "../../mocks/magickal-mock";
+import { routeResolveThroughGetPlayerOverstat } from "../../mocks/overstat-resolve.mock";
 
 describe("Sub request", () => {
   let basicInteraction: CustomInteraction;
@@ -127,9 +129,10 @@ describe("Sub request", () => {
     jest
       .spyOn(mockOverstatService, "getPlayerId")
       .mockImplementation((overstatLink) => {
-        return new OverstatService(undefined as unknown as DB).getPlayerId(
-          overstatLink,
-        );
+        return new OverstatService(
+          undefined as unknown as DB,
+          undefined as unknown as AuthService,
+        ).getPlayerId(overstatLink);
       });
     getPlayerOverstatSpy = jest.spyOn(mockOverstatService, "getPlayerOverstat");
     getPlayerOverstatSpy.mockImplementation((user) =>
@@ -146,6 +149,7 @@ describe("Sub request", () => {
     jest
       .spyOn(mockStaticValueService, "getSubApprovalRoleId")
       .mockResolvedValue("sub-approval-role-id");
+    routeResolveThroughGetPlayerOverstat(mockOverstatService);
   });
 
   beforeEach(() => {
@@ -325,7 +329,7 @@ describe("Sub request", () => {
         });
       await command.run(interactionWithPlayerOutOverstat);
       expect(invisibleReplySpy).toHaveBeenCalledWith(
-        `Sub request not made. The overstat link provided for the player subbing out is not valid.\nError: Not a link to a player overview.`,
+        `Sub request not made. The overstat link provided for the player subbing out is not valid.\nError: Invalid overstat link for Player 1: Not a link to a player overview.`,
       );
     });
   });
@@ -444,7 +448,7 @@ describe("Sub request", () => {
         });
       await command.run(basicInteraction);
       expect(invisibleReplySpy).toHaveBeenCalledWith(
-        `Sub request not made. Overstat link provided for player subbing in is not valid.\nError: Not a link to a player overview.`,
+        `Sub request not made. Overstat link provided for player subbing in is not valid.\nError: Invalid overstat link for Player 2: Not a link to a player overview.`,
       );
     });
 

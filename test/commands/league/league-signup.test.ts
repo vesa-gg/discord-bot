@@ -13,10 +13,12 @@ import {
   LeagueService,
   getPlayerOverstatUrl,
   OverstatService,
+  AuthService,
   DB,
 } from "@vesa-gg/core";
 import { AlertService } from "../../../src/services/alert";
 import { provideMagickalMock } from "../../mocks/magickal-mock";
+import { routeResolveThroughGetPlayerOverstat } from "../../mocks/overstat-resolve.mock";
 
 describe("Sign up", () => {
   let basicInteraction: CustomInteraction;
@@ -114,15 +116,18 @@ describe("Sign up", () => {
         signupPrioEndDate: new Date("2026-01-01T00:00:00Z").toISOString(),
         startDate: new Date("2026-02-01T00:00:00Z").toISOString(),
       },
+      timing: "on_time",
     });
 
     jest
       .spyOn(mockOverstatService, "getPlayerId")
       .mockImplementation((overstatLink) => {
-        return new OverstatService(undefined as unknown as DB).getPlayerId(
-          overstatLink,
-        );
+        return new OverstatService(
+          undefined as unknown as DB,
+          undefined as unknown as AuthService,
+        ).getPlayerId(overstatLink);
       });
+    routeResolveThroughGetPlayerOverstat(mockOverstatService);
   });
 
   beforeEach(() => {
@@ -196,13 +201,26 @@ describe("Sign up", () => {
       } else if (getCount === 2) {
         return Promise.resolve(overstats.player2);
       } else {
-        return Promise.resolve("overstat from db");
+        return Promise.resolve(getPlayerOverstatUrl("999"));
       }
     });
     const date = new Date("2025-12-26T18:55:23.264Z");
     jest.useFakeTimers();
     jest.setSystemTime(date);
-    await command.run(basicInteraction);
+    // Player 3 writes "None", so their stored link is used
+    const player3OverstatInput =
+      command.inputNames.player3inputNames.overstatLink;
+    const interactionWithNone = {
+      ...basicInteraction,
+      options: {
+        ...basicInteraction.options,
+        getString: (key: string) =>
+          key === player3OverstatInput
+            ? "None"
+            : basicInteraction.options.getString(key),
+      },
+    } as unknown as CustomInteraction;
+    await command.run(interactionWithNone);
     expect(signupSpy).toHaveBeenCalledWith(
       "team name",
       "Mondays",
@@ -231,7 +249,7 @@ describe("Sign up", () => {
         name: player3.displayName,
         discordId: player3.id,
         rank: ranks.player3,
-        overstatLink: "overstat from db",
+        overstatLink: getPlayerOverstatUrl("999"),
         previous_season_vesa_division: divisions.player3,
       },
       "Additional comments provided by the user",
@@ -260,6 +278,7 @@ describe("Sign up", () => {
         signupPrioEndDate: new Date("2025-10-01T00:00:00Z").toISOString(),
         startDate: new Date("2025-11-01T00:00:00Z").toISOString(),
       },
+      timing: "season_started",
     });
     const date = new Date("2025-12-26T18:55:23.264Z");
     jest.useFakeTimers();
@@ -279,6 +298,7 @@ describe("Sign up", () => {
         signupPrioEndDate: new Date("2025-11-01T00:00:00Z").toISOString(),
         startDate: new Date("2026-01-01T00:00:00Z").toISOString(),
       },
+      timing: "after_prio_window",
     });
     const date = new Date("2025-12-26T18:55:23.264Z");
     jest.useFakeTimers();
@@ -323,7 +343,7 @@ describe("Sign up", () => {
         });
       await command.run(basicInteraction);
       expect(invisibleReplySpy).toHaveBeenCalledWith(
-        `Team not signed up. One or more of the overstat links provided are not valid. Write "None" if the player does not have one.\nError: Not a link to a player overview.`,
+        `Team not signed up. One or more of the overstat links provided are not valid. Write "None" if the player does not have one.\nError: Invalid overstat link for Player 1: Not a link to a player overview.`,
       );
     });
 
@@ -343,7 +363,7 @@ describe("Sign up", () => {
       );
       await command.run(basicInteraction);
       expect(invisibleReplySpy).toHaveBeenCalledWith(
-        `Team not signed up. One or more of the overstat links provided are not valid. Write "None" if the player does not have one.\nError: Overstat provided for ${player1.displayName} does not match link previously provided with /link-overstat command`,
+        `Team not signed up. One or more of the overstat links provided are not valid. Write "None" if the player does not have one.\nError: Overstat provided for ${player1.displayName} does not match the overstat already linked to them`,
       );
       jest.useRealTimers();
     });

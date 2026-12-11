@@ -2,42 +2,21 @@ import { User } from "discord.js";
 import { OverstatService } from "@vesa-gg/core";
 
 export class LeagueCommandHelper {
-  // throws if provided link is illegal or if provided link does not match link for that user in db, otherwise returns valid link, if "none" provided attempts to fetch from db. Sends undefined if it can't fetch it
+  /**
+   * Settles one player's overstat link through core so the command can show
+   * it in its reply. "None" (or no input) gives the player's stored link, or
+   * undefined when they have none. A real link must be valid and match any
+   * stored link; if none is stored it is saved. Throws if the link is invalid
+   * or conflicts with the stored one.
+   */
   static async VALIDATE_OVERSTAT_LINK(
     user: User,
     overstatLink: string,
     overstatService: OverstatService,
   ): Promise<string | undefined> {
-    let linkToReturn: string | undefined;
-    if (overstatLink.toLowerCase() === "none") {
-      try {
-        linkToReturn = await overstatService.getPlayerOverstat(user);
-      } catch {
-        linkToReturn = undefined;
-        console.log(
-          "No overstat provided and none found in db for " + user.displayName,
-        );
-      }
-    } else {
-      // will throw an error if link is invalid
-      overstatService.validateLinkUrl(overstatLink);
-      let dbOverstatLink;
-      try {
-        dbOverstatLink = await overstatService.getPlayerOverstat(user);
-      } catch {
-        await overstatService.addPlayerOverstatLink(user, overstatLink);
-      }
-      if (
-        dbOverstatLink &&
-        overstatService.getPlayerId(overstatLink) !==
-          overstatService.getPlayerId(dbOverstatLink)
-      ) {
-        throw new Error(
-          `Overstat provided for ${user.displayName} does not match link previously provided with /link-overstat command`,
-        );
-      }
-      linkToReturn = overstatLink;
-    }
-    return linkToReturn;
+    const [resolved] = await overstatService.resolvePlayerOverstatLinks([
+      { name: user.displayName, discordId: user.id, overstatLink },
+    ]);
+    return resolved?.overstatLink;
   }
 }

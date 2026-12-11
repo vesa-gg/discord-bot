@@ -1,6 +1,7 @@
+import { toActor } from "../../../../utility/utility";
 import { AdminCommand } from "../../../command";
 import { CustomInteraction } from "../../../interaction";
-import { PrioService, setEasternHours, AuthService } from "@vesa-gg/core";
+import { PrioService, AuthService } from "@vesa-gg/core";
 import { AlertService } from "../../../../services/alert";
 
 export class AddPrioCommand extends AdminCommand {
@@ -50,9 +51,10 @@ export class AddPrioCommand extends AdminCommand {
     const user3 = interaction.options.getUser(this.inputNames.user3);
     const amount = interaction.options.getNumber(this.inputNames.amount, true);
     const reason = interaction.options.getString(this.inputNames.reason, true);
-    const startDate =
-      interaction.options.getDateTime(this.inputNames.startDate) ?? new Date();
-    let endDate = interaction.options.getDateTime(
+    const startDate = interaction.options.getDateTime(
+      this.inputNames.startDate,
+    );
+    const lastDay = interaction.options.getDateTime(
       this.inputNames.endDate,
       true,
     );
@@ -61,30 +63,26 @@ export class AddPrioCommand extends AdminCommand {
       content: "Fetched all input and working on your request!",
     });
 
-    // end date is inclusive
-    endDate = setEasternHours(endDate, 23, 59, 59);
-
     const users = [user1, user2, user3].filter((user) => !!user);
-    let dbIds: string[];
+    let result: { prioIds: string[]; startDate: Date; endDate: Date };
     try {
-      dbIds = await this.prioService.setPlayerPrio(
-        users,
+      result = await this.prioService.addPrio(toActor(interaction), users, {
+        lastDay,
         startDate,
-        endDate,
         amount,
         reason,
-      );
+      });
     } catch (e) {
       await interaction.editReply("Error while executing set prio: " + e);
       return;
     }
 
-    const prioIdString = dbIds
+    const prioIdString = result.prioIds
       .map((dbId, index) => `<@${users[index]?.id}> prio id: ${dbId}`)
       .join("\n");
     await interaction.deleteReply();
     await interaction.followUp(
-      `Added ${amount} prio to ${users.length} player${users.length === 1 ? "" : "s"} from ${this.formatDate(startDate)} to ${this.formatDate(endDate)}\nReason: ${reason}.\nID's:\n${prioIdString}\nAdded by <@${interaction.user.id}>`,
+      `Added ${amount} prio to ${users.length} player${users.length === 1 ? "" : "s"} from ${this.formatDate(result.startDate)} to ${this.formatDate(result.endDate)}\nReason: ${reason}.\nID's:\n${prioIdString}\nAdded by <@${interaction.user.id}>`,
     );
   }
 }

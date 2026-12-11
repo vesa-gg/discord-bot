@@ -46,8 +46,8 @@ export const commonCommands: Command[] = [
   new AddAdminRoleCommand(alertService, authService),
   new RemoveAdminRoleCommand(alertService, authService),
 
-  new LinkOverstatCommand(alertService, authService, overstatService),
-  new GetOverstatCommand(alertService, authService, overstatService),
+  new LinkOverstatCommand(alertService, overstatService),
+  new GetOverstatCommand(alertService, overstatService),
   new GetUserCommand(alertService, authService, overstatService),
 ];
 

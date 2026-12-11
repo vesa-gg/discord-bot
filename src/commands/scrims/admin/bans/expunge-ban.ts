@@ -1,3 +1,4 @@
+import { toActor } from "../../../../utility/utility";
 import { AdminCommand } from "../../../command";
 import { CustomInteraction } from "../../../interaction";
 import { AuthService, BanService } from "@vesa-gg/core";
@@ -39,7 +40,10 @@ export class ExpungeBanCommand extends AdminCommand {
       (ban) => ban !== null,
     );
     try {
-      const expungedBans = await this.banService.expungeBans(bans);
+      const expungedBans = await this.banService.expungeBans(
+        toActor(interaction),
+        bans,
+      );
       const expungeMessageArray = expungedBans.map(
         (ban) =>
           `Expunged ban on player <@${ban.playerDiscordId}> (${ban.playerDisplayName}) that was set to end on ${this.formatDate(ban.endDate)}`,

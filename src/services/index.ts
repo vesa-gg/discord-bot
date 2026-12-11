@@ -37,19 +37,20 @@ const nhostDb = new NhostDb(
 export const huggingFaceService = new HuggingFaceService(
   appConfig.huggingFaceToken,
 );
-export const overstatService = new OverstatService(nhostDb);
 export const staticValueService = new StaticValueService(nhostDb);
 
 export const discordService = new DiscordService(client, staticValueService);
 export const alertService = new AlertService(client, staticValueService);
 
 export const authService = new AuthService(nhostDb);
-export const banService = new BanService(nhostDb);
+export const overstatService = new OverstatService(nhostDb, authService);
+export const banService = new BanService(nhostDb, authService);
 export const scrimService = new ScrimService(
   nhostDb,
   overstatService,
   huggingFaceService,
   alertService,
+  authService,
 );
 // Core's Sheets client takes credentials instead of reading a key file, so
 // load the same service-account-key.json googleapis used to read. It's loaded
@@ -67,11 +68,15 @@ const mirrorLeagueRepository = new MirrorLeagueRepository(
   leagueDbRepository,
   alertService,
 );
-export const leagueService = new LeagueService(mirrorLeagueRepository);
+export const leagueService = new LeagueService(
+  mirrorLeagueRepository,
+  overstatService,
+);
 export const prioService = new PrioService(
   nhostDb,
   leagueService,
   alertService,
+  authService,
 );
 export const signupsService = new SignupService(
   nhostDb,
@@ -94,4 +99,4 @@ export const rosterService = new RosterService(
   signupsService,
   alertService,
 );
-export const mmrService = new MmrService(nhostDb);
+export const mmrService = new MmrService(nhostDb, authService);

@@ -26,11 +26,7 @@ describe("Compute scrim", () => {
     [reply: string | InteractionReplyOptions | MessagePayload],
     string
   >;
-  let signupComputeScrimSpy: SpyInstance<
-    Promise<{ links: string[]; dateTime: Date }>,
-    [channelId: string, overstatLinks: string[]],
-    string
-  >;
+  let signupComputeScrimSpy: jest.SpiedFunction<ScrimService["computeScrim"]>;
   let sendScoresComputedMessageSpy: SpyInstance;
   let getStringCallCount = 0;
 
@@ -43,11 +39,11 @@ describe("Compute scrim", () => {
 
   beforeAll(() => {
     member = {
-      roles: {},
+      roles: { cache: [] },
       user: {
         username: "TheHeuman",
       },
-    } as GuildMember;
+    } as unknown as GuildMember;
     basicInteraction = {
       channelId: "forum thread id",
       options: {
@@ -101,9 +97,11 @@ describe("Compute scrim", () => {
   it("Should compute single scrim", async () => {
     getStringCallCount = 2;
     await command.run(basicInteraction);
-    expect(signupComputeScrimSpy).toHaveBeenCalledWith("forum thread id", [
-      "overstat.link",
-    ]);
+    expect(signupComputeScrimSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      "forum thread id",
+      ["overstat.link"],
+    );
     expect(followUpSpy).toHaveBeenCalledWith(
       "1 scrim lobby successfully computed, you can now close the scrim",
     );
@@ -115,11 +113,11 @@ describe("Compute scrim", () => {
       dateTime: mockDateTime,
     });
     await command.run(basicInteraction);
-    expect(signupComputeScrimSpy).toHaveBeenCalledWith("forum thread id", [
-      "overstat.link",
-      "overstat.link",
-      "overstat.link",
-    ]);
+    expect(signupComputeScrimSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      "forum thread id",
+      ["overstat.link", "overstat.link", "overstat.link"],
+    );
     expect(followUpSpy).toHaveBeenCalledWith(
       "3 scrim lobbies successfully computed, you can now close the scrim",
     );

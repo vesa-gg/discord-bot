@@ -9,19 +9,12 @@ import { CustomInteraction } from "../../../../../src/commands/interaction";
 import { AddAdminRoleCommand } from "../../../../../src/commands/scrims/admin/roles/add-admin-role";
 import { AlertService } from "../../../../../src/services/alert";
 import { provideMagickalMock } from "../../../../mocks/magickal-mock";
-import { AuthService, DiscordRole, Permission } from "@vesa-gg/core";
+import { AuthService } from "@vesa-gg/core";
 
 describe("Add admin role", () => {
   let basicInteraction: CustomInteraction;
 
-  let addAdminRoleSpy: SpyInstance<
-    Promise<string[]>,
-    [
-      roles: (DiscordRole & { guildId?: string | null })[],
-      permission: Permission,
-    ],
-    string
-  >;
+  let addAdminRoleSpy: jest.SpiedFunction<AuthService["grantPermission"]>;
   let editReplySpy: SpyInstance<
     Promise<Message<boolean>>,
     [reply: string | InteractionEditReplyOptions | MessagePayload],
@@ -44,6 +37,7 @@ describe("Add admin role", () => {
     );
 
     basicInteraction = {
+      member: { id: "admin id", displayName: "admin", roles: { cache: [] } },
       options: {
         getRole: () => ({
           id: "discord role id",
@@ -68,6 +62,7 @@ describe("Add admin role", () => {
     addAdminRoleSpy.mockReturnValueOnce(Promise.resolve(["db id"]));
     await command.run(basicInteraction);
     expect(addAdminRoleSpy).toHaveBeenCalledWith(
+      expect.anything(),
       [
         {
           discordRoleId: "discord role id",
