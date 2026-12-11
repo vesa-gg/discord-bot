@@ -12,7 +12,14 @@ import { ScrimBanCommand } from "../../../../../src/commands/scrims/admin/bans/s
 import { CustomInteraction } from "../../../../../src/commands/interaction";
 import { AlertService } from "../../../../../src/services/alert";
 import { provideMagickalMock } from "../../../../mocks/magickal-mock";
-import { Actor, AuthService, BanService, DiscordUserRef } from "@vesa-gg/core";
+import {
+  Actor,
+  AuthService,
+  BannedPlayerSignup,
+  DiscordUserRef,
+  ScrimBanResult,
+  SignupService,
+} from "@vesa-gg/core";
 
 describe("Scrim ban", () => {
   // this is supposed to be a Snowflake but I don't want to mock it strings work just fine
@@ -20,7 +27,7 @@ describe("Scrim ban", () => {
   let basicInteraction: CustomInteraction;
   let singleUserInteraction: CustomInteraction;
 
-  let addBanSpy: jest.SpiedFunction<BanService["addBans"]>;
+  let banPlayersSpy: jest.SpiedFunction<SignupService["banPlayers"]>;
   let member: GuildMember;
   const supreme: User = { displayName: "Supreme", id: "1" } as unknown as User;
   let editReplySpy: SpyInstance<
@@ -34,7 +41,21 @@ describe("Scrim ban", () => {
     string
   >;
 
-  const mockBanService = provideMagickalMock(BanService);
+  const mockSignupService = provideMagickalMock(SignupService);
+  const banResult = (
+    banIds: string[],
+    changes: Partial<ScrimBanResult> = {},
+  ): ScrimBanResult => ({
+    startDate: new Date("2025-01-12T00:00:00-05:00"),
+    endDate: new Date("2025-01-13T23:59:59-05:00"),
+    banIds,
+    removed: [],
+    failed: [],
+    signupCheckFailed: false,
+    ...changes,
+  });
+
+  type BanInput = Parameters<SignupService["banPlayers"]>[2];
 
   let command: ScrimBanCommand;
 
@@ -42,7 +63,7 @@ describe("Scrim ban", () => {
     command = new ScrimBanCommand(
       provideMagickalMock(AlertService),
       provideMagickalMock(AuthService),
-      mockBanService,
+      mockSignupService,
     );
 
     member = {
@@ -115,27 +136,23 @@ describe("Scrim ban", () => {
     followUpSpy = jest.spyOn(basicInteraction, "followUp");
     followUpSpy.mockClear();
 
-    addBanSpy = jest.spyOn(mockBanService, "addBans");
-    addBanSpy.mockClear();
-    addBanSpy.mockReturnValue(Promise.resolve([]));
+    banPlayersSpy = jest.spyOn(mockSignupService, "banPlayers");
+    banPlayersSpy.mockClear();
+    banPlayersSpy.mockResolvedValue(banResult([]));
   });
 
   it("Should ban 1 user", async () => {
     const fakeDate = new Date("2024-12-14T22:30:00-05:00");
-    jest.useFakeTimers();
-    jest.setSystemTime(fakeDate);
 
-    addBanSpy.mockImplementation(
-      (
-        _actor: Actor,
-        usersToBan: DiscordUserRef[],
-        _: Date,
-        __: Date,
-        reason: string,
-      ) => {
+    banPlayersSpy.mockImplementation(
+      (_actor: Actor, usersToBan: DiscordUserRef[], ban: BanInput) => {
         expect(usersToBan).toEqual([supreme]);
-        expect(reason).toEqual("Ban reason");
-        return Promise.resolve(["db id"]);
+        expect(ban).toEqual({
+          lastDay: new Date("2025-01-13T00:00:00-05:00"),
+          startDate: null,
+          reason: "Ban reason",
+        });
+        return Promise.resolve(banResult(["db id"], { startDate: fakeDate }));
       },
     );
 
@@ -146,21 +163,14 @@ describe("Scrim ban", () => {
     );
     // if this is failing, and you haven't changed the amount of assertions, take a look a little higher in the log to see if the addBanSpy was called with differing values
     expect.assertions(3);
-    jest.setSystemTime(jest.getRealSystemTime());
   });
 
   it("Should ban multiple users", async () => {
-    addBanSpy.mockImplementation(
-      (
-        _actor: Actor,
-        usersToBan: DiscordUserRef[],
-        _: Date,
-        __: Date,
-        reason: string,
-      ) => {
+    banPlayersSpy.mockImplementation(
+      (_actor: Actor, usersToBan: DiscordUserRef[], ban: BanInput) => {
         expect(usersToBan).toEqual([supreme, supreme, supreme]);
-        expect(reason).toEqual("Ban reason");
-        return Promise.resolve(["db id", "db id 2", "db id 3"]);
+        expect(ban.reason).toEqual("Ban reason");
+        return Promise.resolve(banResult(["db id", "db id 2", "db id 3"]));
       },
     );
 
@@ -174,14 +184,79 @@ describe("Scrim ban", () => {
   });
 
   it("Should reply with an error if addBan fails", async () => {
-    addBanSpy.mockImplementation(() => {
-      return Promise.reject("The database fell asleep");
-    });
+    banPlayersSpy.mockRejectedValue("The database fell asleep");
 
     editReplySpy = jest.spyOn(basicInteraction, "editReply");
     await command.run(basicInteraction);
     expect(editReplySpy).toHaveBeenCalledWith(
       "Error while executing scrim ban: The database fell asleep",
     );
+  });
+  describe("signups with banned players", () => {
+    const banMessage = () =>
+      `Scrim banned the following players from ${command.formatDate(new Date("2025-01-12T00:00:00-05:00"))} to ${command.formatDate(new Date("2025-01-13T23:59:59-05:00"))}\nReason: Ban reason.\nID's:\n<@1> ban id: db id\n<@1> ban id: db id 2\n<@1> ban id: db id 3\nAdded by <@command invoker>`;
+    const signup = (teamName: string): BannedPlayerSignup => ({
+      scrimId: "scrim id",
+      discordChannel: "scrim channel",
+      scrimDate: new Date("2025-01-13T01:00:00Z"),
+      teamName,
+      bannedPlayers: [supreme],
+    });
+
+    const banIds = ["db id", "db id 2", "db id 3"];
+
+    beforeEach(() => {
+      followUpSpy = jest.spyOn(basicInteraction, "followUp");
+    });
+
+    it("Should remove signups in the ban window and list them", async () => {
+      banPlayersSpy.mockResolvedValue(
+        banResult(banIds, { removed: [signup("Team A")] }),
+      );
+
+      await command.run(basicInteraction);
+
+      expect(banPlayersSpy).toHaveBeenCalledWith(
+        expect.anything(),
+        [supreme, supreme, supreme],
+        {
+          lastDay: new Date("2025-01-13T00:00:00-05:00"),
+          startDate: new Date("2025-01-12T00:00:00-05:00"),
+          reason: "Ban reason",
+        },
+      );
+      expect(followUpSpy).toHaveBeenCalledWith(
+        banMessage() +
+          `\nRemoved from upcoming scrims:\n- __Team A__ in <#scrim channel> on ${command.formatDate(new Date("2025-01-13T01:00:00Z"))} (<@1>)`,
+      );
+    });
+
+    it("Should list signups it could not remove", async () => {
+      banPlayersSpy.mockResolvedValue(
+        banResult(banIds, {
+          failed: [{ signup: signup("Team B"), error: "Error: db down" }],
+        }),
+      );
+
+      await command.run(basicInteraction);
+
+      expect(followUpSpy).toHaveBeenCalledWith(
+        banMessage() +
+          `\nCould not remove these signups, please remove them by hand:\n- __Team B__ in <#scrim channel> on ${command.formatDate(new Date("2025-01-13T01:00:00Z"))} (<@1>) (Error: db down)`,
+      );
+    });
+
+    it("Should still confirm the ban if checking signups fails", async () => {
+      banPlayersSpy.mockResolvedValue(
+        banResult(banIds, { signupCheckFailed: true }),
+      );
+
+      await command.run(basicInteraction);
+
+      expect(followUpSpy).toHaveBeenCalledWith(
+        banMessage() +
+          "\nCould not check upcoming scrim signups for the banned players, please check them by hand.",
+      );
+    });
   });
 });

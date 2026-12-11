@@ -2,7 +2,12 @@ import { toActor } from "../../../../utility/utility";
 import { AdminCommand } from "../../../command";
 import { CustomInteraction } from "../../../interaction";
 import { AlertService } from "../../../../services/alert";
-import { BanService, inclusiveEasternRange, AuthService } from "@vesa-gg/core";
+import {
+  BannedPlayerSignup,
+  AuthService,
+  ScrimBanResult,
+  SignupService,
+} from "@vesa-gg/core";
 
 export class ScrimBanCommand extends AdminCommand {
   inputNames = {
@@ -17,7 +22,7 @@ export class ScrimBanCommand extends AdminCommand {
   constructor(
     alertService: AlertService,
     authService: AuthService,
-    private banService: BanService,
+    private signupService: SignupService,
   ) {
     super(
       alertService,
@@ -44,7 +49,7 @@ export class ScrimBanCommand extends AdminCommand {
     const user2 = interaction.options.getUser(this.inputNames.user2);
     const user3 = interaction.options.getUser(this.inputNames.user3);
     const reason = interaction.options.getString(this.inputNames.reason, true);
-    const pickedStartDate = interaction.options.getDateTime(
+    const startDate = interaction.options.getDateTime(
       this.inputNames.startDate,
     );
     const lastDay = interaction.options.getDateTime(
@@ -57,32 +62,56 @@ export class ScrimBanCommand extends AdminCommand {
     });
 
     const users = [user1, user2, user3].filter((user) => !!user);
-    let startDate: Date;
-    let endDate: Date;
-    let dbIds: string[];
+    let result: ScrimBanResult;
     try {
-      ({ startDate, endDate } = inclusiveEasternRange(
-        lastDay,
-        pickedStartDate,
-      ));
-      dbIds = await this.banService.addBans(
+      result = await this.signupService.banPlayers(
         toActor(interaction),
         users,
-        startDate,
-        endDate,
-        reason,
+        {
+          lastDay,
+          startDate,
+          reason,
+        },
       );
     } catch (e) {
       await interaction.editReply("Error while executing scrim ban: " + e);
       return;
     }
 
-    const banIdString = dbIds
+    const banIdString = result.banIds
       .map((dbId, index) => `<@${users[index]?.id}> ban id: ${dbId}`)
       .join("\n");
     await interaction.deleteReply();
     await interaction.followUp(
-      `Scrim banned the following player${users.length === 1 ? "" : "s"} from ${this.formatDate(startDate)} to ${this.formatDate(endDate)}\nReason: ${reason}.\nID's:\n${banIdString}\nAdded by <@${interaction.user.id}>`,
+      `Scrim banned the following player${users.length === 1 ? "" : "s"} from ${this.formatDate(result.startDate)} to ${this.formatDate(result.endDate)}\nReason: ${reason}.\nID's:\n${banIdString}\nAdded by <@${interaction.user.id}>` +
+        this.formatSignupChanges(result),
     );
+  }
+
+  private formatSignupChanges(result: ScrimBanResult): string {
+    if (result.signupCheckFailed) {
+      return "\nCould not check upcoming scrim signups for the banned players, please check them by hand.";
+    }
+    let message = "";
+    if (result.removed.length > 0) {
+      message +=
+        "\nRemoved from upcoming scrims:\n" +
+        result.removed.map((signup) => this.formatSignup(signup)).join("\n");
+    }
+    if (result.failed.length > 0) {
+      message +=
+        "\nCould not remove these signups, please remove them by hand:\n" +
+        result.failed
+          .map(({ signup, error }) => `${this.formatSignup(signup)} (${error})`)
+          .join("\n");
+    }
+    return message;
+  }
+
+  private formatSignup(signup: BannedPlayerSignup): string {
+    const players = signup.bannedPlayers
+      .map((player) => `<@${player.id}>`)
+      .join(", ");
+    return `- __${signup.teamName}__ in <#${signup.discordChannel}> on ${this.formatDate(signup.scrimDate)} (${players})`;
   }
 }
