@@ -1,7 +1,6 @@
 import { MemberCommand } from "../command";
 import { CustomInteraction } from "../interaction";
 import {
-  OverstatService,
   LeagueService,
   PlayerRank,
   Platform,
@@ -45,7 +44,6 @@ export class LeagueSignupCommand extends MemberCommand {
 
   constructor(
     alertService: AlertService,
-    private overstatService: OverstatService,
     private leagueService: LeagueService,
   ) {
     super(alertService, "league-signup", "Signup for the league");
@@ -175,40 +173,18 @@ export class LeagueSignupCommand extends MemberCommand {
       this.inputNames.comments,
     );
     const signupPlayer = interaction.member;
-    let player1: SheetsPlayer;
-    let player2: SheetsPlayer;
-    let player3: SheetsPlayer;
-
-    try {
-      player1 = await this.getPlayerInputs(
-        this.inputNames.player1inputNames,
-        interaction,
-      );
-      player2 = await this.getPlayerInputs(
-        this.inputNames.player2inputNames,
-        interaction,
-      );
-      player3 = await this.getPlayerInputs(
-        this.inputNames.player3inputNames,
-        interaction,
-      );
-      if (
-        ![player1.discordId, player2.discordId, player3.discordId].includes(
-          interaction.member.id,
-        )
-      ) {
-        await interaction.invisibleReply(
-          `Team not signed up. User signing team up must be a player on the team`,
-        );
-        return;
-      }
-    } catch (e) {
-      await interaction.invisibleReply(
-        `Team not signed up. One or more of the overstat links provided are not valid. Write "None" if the player does not have one.\n` +
-          e,
-      );
-      return;
-    }
+    const player1 = this.getPlayerInputs(
+      this.inputNames.player1inputNames,
+      interaction,
+    );
+    const player2 = this.getPlayerInputs(
+      this.inputNames.player2inputNames,
+      interaction,
+    );
+    const player3 = this.getPlayerInputs(
+      this.inputNames.player3inputNames,
+      interaction,
+    );
 
     // TODO add in logic to followup with user asking for overstat id if none provided
 
@@ -223,6 +199,7 @@ export class LeagueSignupCommand extends MemberCommand {
         player2,
         player3,
         additionalComments ?? "",
+        signupPlayer,
       );
       if (!signupResult) {
         await interaction.followUp(
@@ -232,7 +209,7 @@ export class LeagueSignupCommand extends MemberCommand {
       }
       const signupString = this.formatTeam({
         teamName,
-        players: [player1, player2, player3],
+        players: signupResult.players,
         signupPlayer: {
           discordId: signupPlayer.id,
         },
@@ -250,11 +227,14 @@ export class LeagueSignupCommand extends MemberCommand {
         `${signupString}\nSignup #${signupResult.rowNumber}. Your priority based on returning players will be determined by admins manually${additionalInfo}`,
       );
     } catch (e) {
-      await interaction.followUp(`Team not signed up. ${e}`);
+      await LeagueCommandHelper.REPLY_PRIVATELY(
+        interaction,
+        `Team not signed up. ${LeagueCommandHelper.WITH_DISCORD_HINT(e)}`,
+      );
     }
   }
 
-  async getPlayerInputs(
+  getPlayerInputs(
     playerNumberInputs: {
       user: string;
       rank: string;
@@ -263,12 +243,11 @@ export class LeagueSignupCommand extends MemberCommand {
       platform: string;
     },
     interaction: CustomInteraction,
-  ): Promise<SheetsPlayer> {
+  ): SheetsPlayer {
     const user = interaction.options.getUser(playerNumberInputs.user, true);
-    const overstatLink = await LeagueCommandHelper.VALIDATE_OVERSTAT_LINK(
-      user,
-      interaction.options.getString(playerNumberInputs.overstatLink, true),
-      this.overstatService,
+    const overstatLink = interaction.options.getString(
+      playerNumberInputs.overstatLink,
+      true,
     );
     return {
       elo: undefined,
