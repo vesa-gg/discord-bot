@@ -46,7 +46,7 @@ export const commonCommands: Command[] = [
 
   new GrantPermissionCommand(alertService, authService),
   new RevokePermissionCommand(alertService, authService),
-  new ListPermissionsCommand(alertService, authService),
+  new ListPermissionsCommand(alertService, authService, discordService),
 
   new LinkOverstatCommand(alertService, overstatService),
   new GetOverstatCommand(alertService, overstatService),

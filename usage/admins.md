@@ -110,7 +110,7 @@ Please use #bot-handling
 Fill out the required fields: role, permission
 
 ## /list-permissions
-Shows every role that grants each permission, across both servers. Needs `manage_permissions`
+Shows every role that grants permissions and what each one grants, grouped into scrim server and league server roles. Roles the bot can't find in either server are listed separately with their ID so they can be revoked. Needs `manage_permissions`
 
 ## /get-user
 Tries to find the user linked to the overstat link provided

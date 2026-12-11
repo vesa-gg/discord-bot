@@ -3,18 +3,29 @@ import { AdminCommand } from "../command";
 import { CustomInteraction } from "../interaction";
 import { AuthService, RolePermission } from "@vesa-gg/core";
 import { AlertService } from "../../services/alert";
+import { DiscordService } from "../../services/discord";
 
 // Discord's message length limit.
 const MAX_MESSAGE_LENGTH = 2000;
 
+const SERVER_HEADINGS = {
+  scrim: "**Scrim server**",
+  league: "**League server**",
+  missing: "**Not found in either server**",
+} as const;
+
 export class ListPermissionsCommand extends AdminCommand {
-  constructor(alertService: AlertService, authService: AuthService) {
+  constructor(
+    alertService: AlertService,
+    authService: AuthService,
+    private discordService: DiscordService,
+  ) {
     super(
       alertService,
       authService,
       "manage_permissions",
       "list-permissions",
-      "Shows which roles grant each permission",
+      "Shows every role that grants permissions, by server",
     );
   }
 
@@ -33,26 +44,44 @@ export class ListPermissionsCommand extends AdminCommand {
     }
   }
 
-  // One line per permission with its roles' names. A role that exists on both
-  // servers under the same name is listed once; IDs are left out to keep it
-  // short (roles are named, not mentioned, as most belong to the other server).
+  // Roles grouped by server, one line per role with its permissions. Roles are
+  // named, not mentioned, because a mention of the other server's role doesn't
+  // render. Roles the bot can't find in either server show their ID so they
+  // can be revoked.
   format(rows: RolePermission[]): string {
     if (rows.length === 0) {
       return "No roles grant any permissions";
     }
-    const byPermission = new Map<string, Set<string>>();
+    const roles = new Map<string, { name: string; permissions: string[] }>();
     for (const row of rows) {
-      const roles = byPermission.get(row.permission) ?? new Set<string>();
-      roles.add(row.roleName);
-      byPermission.set(row.permission, roles);
+      const role = roles.get(row.discordRoleId) ?? {
+        name: row.roleName,
+        permissions: [],
+      };
+      role.permissions.push(row.permission);
+      roles.set(row.discordRoleId, role);
     }
-    return [...byPermission.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(
-        ([permission, roles]) =>
-          `**${permission}**: ${[...roles].sort((a, b) => a.localeCompare(b)).join(", ")}`,
-      )
-      .join("\n");
+
+    const lines: Record<keyof typeof SERVER_HEADINGS, string[]> = {
+      scrim: [],
+      league: [],
+      missing: [],
+    };
+    const sorted = [...roles.entries()].sort(([, a], [, b]) =>
+      a.name.localeCompare(b.name),
+    );
+    for (const [roleId, role] of sorted) {
+      const server = this.discordService.findRoleServer(roleId) ?? "missing";
+      const name =
+        server === "missing" ? `${role.name} (${roleId})` : role.name;
+      const permissions = role.permissions.sort().join(", ");
+      lines[server].push(`${name}: ${permissions}`);
+    }
+
+    return (Object.keys(SERVER_HEADINGS) as (keyof typeof SERVER_HEADINGS)[])
+      .filter((server) => lines[server].length > 0)
+      .map((server) => [SERVER_HEADINGS[server], ...lines[server]].join("\n"))
+      .join("\n\n");
   }
 
   // Splits text into messages under Discord's limit, breaking between lines.

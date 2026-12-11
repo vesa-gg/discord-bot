@@ -1,19 +1,28 @@
 import { CustomInteraction } from "../../../src/commands/interaction";
 import { ListPermissionsCommand } from "../../../src/commands/permissions/list-permissions";
 import { AlertService } from "../../../src/services/alert";
+import { DiscordService } from "../../../src/services/discord";
 import { provideMagickalMock } from "../../mocks/magickal-mock";
-import { AuthService } from "@vesa-gg/core";
+import { AuthService, RolePermission } from "@vesa-gg/core";
 
 describe("List permissions", () => {
   let interaction: CustomInteraction;
   const mockAuthService = provideMagickalMock(AuthService);
+  const mockDiscordService = provideMagickalMock(DiscordService);
   let listSpy: jest.SpiedFunction<AuthService["listRolePermissions"]>;
   let command: ListPermissionsCommand;
+
+  const servers: Record<string, "scrim" | "league"> = {
+    "1": "scrim",
+    "2": "scrim",
+    "3": "league",
+  };
 
   beforeAll(() => {
     command = new ListPermissionsCommand(
       provideMagickalMock(AlertService),
       mockAuthService,
+      mockDiscordService,
     );
   });
 
@@ -26,13 +35,16 @@ describe("List permissions", () => {
     } as unknown as CustomInteraction;
     listSpy = jest.spyOn(mockAuthService, "listRolePermissions");
     listSpy.mockReset();
+    jest
+      .spyOn(mockDiscordService, "findRoleServer")
+      .mockImplementation((roleId) => servers[roleId] ?? null);
   });
 
   it("requires manage_permissions to run", () => {
     expect(command.permission).toEqual("manage_permissions");
   });
 
-  it("lists each role name once under each permission", async () => {
+  it("lists each role with its permissions, grouped by server", async () => {
     listSpy.mockResolvedValueOnce([
       {
         discordRoleId: "2",
@@ -49,7 +61,32 @@ describe("List permissions", () => {
         roleName: "Scrim Admin",
         permission: "manage_signups",
       },
-      // Same role on the league server
+      {
+        discordRoleId: "3",
+        roleName: "Moderator",
+        permission: "manage_signups",
+      },
+      { discordRoleId: "9", roleName: "Old Role", permission: "scrim_admin" },
+    ]);
+    await command.run(interaction);
+    expect(interaction.editReply).toHaveBeenCalledWith(
+      [
+        "**Scrim server**",
+        "Moderator: manage_signups",
+        "Scrim Admin: manage_signups, scrim_admin",
+        "",
+        "**League server**",
+        "Moderator: manage_signups",
+        "",
+        "**Not found in either server**",
+        "Old Role (9): scrim_admin",
+      ].join("\n"),
+    );
+    expect(interaction.followUp).not.toHaveBeenCalled();
+  });
+
+  it("leaves out servers with no roles", async () => {
+    listSpy.mockResolvedValueOnce([
       {
         discordRoleId: "3",
         roleName: "Moderator",
@@ -58,18 +95,15 @@ describe("List permissions", () => {
     ]);
     await command.run(interaction);
     expect(interaction.editReply).toHaveBeenCalledWith(
-      "**manage_signups**: Moderator, Scrim Admin\n**scrim_admin**: Scrim Admin",
+      "**League server**\nModerator: manage_signups",
     );
-    expect(interaction.followUp).not.toHaveBeenCalled();
   });
 
   it("splits a long list into messages under Discord's limit", async () => {
-    const rows = Array.from({ length: 300 }, (_, i) => ({
+    const rows: RolePermission[] = Array.from({ length: 300 }, (_, i) => ({
       discordRoleId: `${i}`,
       roleName: `Some long staff role name ${i}`,
-      permission: (i % 2 ? "scrim_admin" : "manage_signups") as
-        | "scrim_admin"
-        | "manage_signups",
+      permission: i % 2 ? "scrim_admin" : "manage_signups",
     }));
     listSpy.mockResolvedValueOnce(rows);
     await command.run(interaction);
@@ -83,7 +117,7 @@ describe("List permissions", () => {
     for (const message of messages) {
       expect(message.length).toBeLessThanOrEqual(2000);
     }
-    expect(messages.join("")).toEqual(command.format(rows).replace("\n", ""));
+    expect(messages.join("\n")).toEqual(command.format(rows));
     expect(followUp).toHaveBeenCalledWith(
       expect.objectContaining({ ephemeral: true }),
     );

@@ -18,6 +18,7 @@ jest.mock("../../src/config", () => {
       discord: {
         guildId: {
           scrim: "a valid guild id",
+          league: "league guild id",
         },
       },
     },
@@ -260,6 +261,34 @@ describe("Discord service", () => {
       await expect(causeException).rejects.toThrow(
         "Signup post description not found",
       );
+    });
+  });
+
+  describe("findRoleServer()", () => {
+    beforeEach(() => {
+      const guilds: Record<string, Guild> = {
+        "a valid guild id": {
+          roles: { cache: new Map([["scrim role", {}]]) },
+        } as unknown as Guild,
+        "league guild id": {
+          roles: { cache: new Map([["league role", {}]]) },
+        } as unknown as Guild,
+      };
+      jest
+        .spyOn(client.guilds.cache, "get")
+        .mockImplementation((id: string) => guilds[id]);
+    });
+
+    it("finds a scrim server role", () => {
+      expect(discordService.findRoleServer("scrim role")).toEqual("scrim");
+    });
+
+    it("finds a league server role", () => {
+      expect(discordService.findRoleServer("league role")).toEqual("league");
+    });
+
+    it("returns null for a role in neither server", () => {
+      expect(discordService.findRoleServer("deleted role")).toBeNull();
     });
   });
 });
