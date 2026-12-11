@@ -363,7 +363,7 @@ describe("Sign up", () => {
       );
       await command.run(basicInteraction);
       expect(invisibleReplySpy).toHaveBeenCalledWith(
-        `Team not signed up. One or more of the overstat links provided are not valid. Write "None" if the player does not have one.\nError: Overstat provided for ${player1.displayName} does not match the overstat already linked to them`,
+        `Team not signed up. One or more of the overstat links provided are not valid. Write "None" if the player does not have one.\nError: Overstat provided for ${player1.displayName} does not match the overstat already linked to them. Only the player or an admin can change a linked overstat, with the /link-overstat command`,
       );
       jest.useRealTimers();
     });

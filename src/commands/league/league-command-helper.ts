@@ -14,9 +14,22 @@ export class LeagueCommandHelper {
     overstatLink: string,
     overstatService: OverstatService,
   ): Promise<string | undefined> {
-    const [resolved] = await overstatService.resolvePlayerOverstatLinks([
-      { name: user.displayName, discordId: user.id, overstatLink },
-    ]);
-    return resolved?.overstatLink;
+    try {
+      const [resolved] = await overstatService.resolvePlayerOverstatLinks([
+        { name: user.displayName, discordId: user.id, overstatLink },
+      ]);
+      return resolved?.overstatLink;
+    } catch (e) {
+      // Core's message is consumer-neutral; add the Discord way to fix it.
+      if (
+        e instanceof Error &&
+        e.message.includes("does not match the overstat already linked")
+      ) {
+        throw Error(
+          `${e.message}. Only the player or an admin can change a linked overstat, with the /link-overstat command`,
+        );
+      }
+      throw e;
+    }
   }
 }
