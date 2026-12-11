@@ -4,6 +4,7 @@ import {
   VesaDivision,
   LeagueService,
   LeaguePlayer,
+  OverstatService,
   StaticValueService,
   omitKey,
 } from "@vesa-gg/core";
@@ -32,6 +33,7 @@ export class LeagueSubRequestCommand extends MemberCommand {
   constructor(
     alertService: AlertService,
     private leagueService: LeagueService,
+    private overstatService: OverstatService,
     private staticValueService: StaticValueService,
   ) {
     super(alertService, "sub-request", "Request a sub");
@@ -150,10 +152,27 @@ export class LeagueSubRequestCommand extends MemberCommand {
     const overstatText = (link?: string) =>
       link && link.toLowerCase() !== "none" ? ` [Overstat](<${link}>)` : "";
 
-    // Placement-week subs are handled by admins directly and don't go
-    // through core, so they show the links as typed.
+    // Placement-week subs are handled by admins directly and aren't written
+    // to the sheet, so the league rules don't apply. The overstat links are
+    // still checked (valid, and matching any stored link), and a first link
+    // given for a player is saved.
     if (weekNumber <= WeekNumbers.PlacementDay4) {
-      const discordReplyMessage = `Sub requested for __${teamName}__ (${VesaDivision[teamDivision]})\nSubbing out <@${playerOut.id}>${overstatText(playerOutInput.overstatLink)}\nSubbing in <@${playerIn.id}>${overstatText(playerInInput.overstatLink)}\nRequested week: ${WeekNumbers[weekNumber]}${roleMention}`;
+      let resolvedOut: LeaguePlayer;
+      let resolvedIn: LeaguePlayer;
+      try {
+        [resolvedOut, resolvedIn] =
+          await this.overstatService.resolvePlayerOverstatLinks([
+            playerOutInput,
+            playerInInput,
+          ]);
+      } catch (e) {
+        await LeagueCommandHelper.REPLY_PRIVATELY(
+          interaction,
+          `Sub request not made. ${LeagueCommandHelper.WITH_DISCORD_HINT(e)}`,
+        );
+        return;
+      }
+      const discordReplyMessage = `Sub requested for __${teamName}__ (${VesaDivision[teamDivision]})\nSubbing out <@${playerOut.id}>${overstatText(resolvedOut.overstatLink)}\nSubbing in <@${playerIn.id}>${overstatText(resolvedIn.overstatLink)}\nRequested week: ${WeekNumbers[weekNumber]}${roleMention}`;
       await interaction.followUp(discordReplyMessage);
       return;
     }

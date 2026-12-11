@@ -4,6 +4,7 @@ import { LeagueSubRequestCommand } from "../../../src/commands/league/sub-reques
 import {
   getPlayerOverstatUrl,
   LeagueService,
+  OverstatService,
   StaticValueService,
 } from "@vesa-gg/core";
 import { AlertService } from "../../../src/services/alert";
@@ -24,10 +25,12 @@ describe("Sub request", () => {
   const playerIn = { displayName: "Player 2", id: "player2id" } as User;
 
   const mockLeagueService = provideMagickalMock(LeagueService);
+  const mockOverstatService = provideMagickalMock(OverstatService);
   const mockStaticValueService = provideMagickalMock(StaticValueService);
   const command = new LeagueSubRequestCommand(
     provideMagickalMock(AlertService),
     mockLeagueService,
+    mockOverstatService,
     mockStaticValueService,
   );
   const inputNames = command.inputNames;
@@ -120,13 +123,71 @@ describe("Sub request", () => {
     );
   });
 
-  it("Should not send a placement-week sub to core, and show the links as typed", async () => {
-    weekNumber = 0; // PlacementDay1
-    await command.run(interaction);
-    expect(subRequestSpy).not.toHaveBeenCalled();
-    expect(interaction.followUp).toHaveBeenCalledWith(
-      `Sub requested for __Dude Cube__ (Division4)\nSubbing out <@player1id>\nSubbing in <@player2id> [Overstat](<${overstats.player2}>)\nRequested week: PlacementDay1\n<@&sub-approval-role-id>`,
-    );
+  describe("placement weeks", () => {
+    let resolveSpy: jest.SpiedFunction<
+      OverstatService["resolvePlayerOverstatLinks"]
+    >;
+
+    beforeEach(() => {
+      weekNumber = 0; // PlacementDay1
+      // Core resolves player 1's stored link even though none was typed
+      resolveSpy = jest
+        .spyOn(mockOverstatService, "resolvePlayerOverstatLinks")
+        .mockImplementation(async (players) =>
+          players.map((p) =>
+            p.discordId === "player1id"
+              ? { ...p, overstatLink: overstats.player1 }
+              : p,
+          ),
+        );
+    });
+
+    it("Should check the links with core, skip the sheet, and show the resolved links", async () => {
+      await command.run(interaction);
+      expect(resolveSpy).toHaveBeenCalledWith([
+        { name: "Player 1", discordId: "player1id", overstatLink: undefined },
+        {
+          name: "Player 2",
+          discordId: "player2id",
+          overstatLink: overstats.player2,
+        },
+      ]);
+      expect(subRequestSpy).not.toHaveBeenCalled();
+      expect(interaction.followUp).toHaveBeenCalledWith(
+        `Sub requested for __Dude Cube__ (Division4)\nSubbing out <@player1id> [Overstat](<${overstats.player1}>)\nSubbing in <@player2id> [Overstat](<${overstats.player2}>)\nRequested week: PlacementDay1\n<@&sub-approval-role-id>`,
+      );
+    });
+
+    it("Should reply privately with core's reason when a link is invalid", async () => {
+      resolveSpy.mockRejectedValueOnce(
+        new Error(
+          "Invalid overstat link for Player 2: Not a link to a player overview.",
+        ),
+      );
+      await command.run(interaction);
+      expect(subRequestSpy).not.toHaveBeenCalled();
+      expect(interaction.deleteReply).toHaveBeenCalled();
+      expect(interaction.followUp).toHaveBeenCalledTimes(1);
+      expect(interaction.followUp).toHaveBeenCalledWith({
+        content:
+          "Sub request not made. Error: Invalid overstat link for Player 2: Not a link to a player overview.",
+        ephemeral: true,
+      });
+    });
+
+    it("Should add the /link-overstat hint to an overstat mismatch", async () => {
+      resolveSpy.mockRejectedValueOnce(
+        new Error(
+          "Overstat provided for Player 2 does not match the overstat already linked to them",
+        ),
+      );
+      await command.run(interaction);
+      expect(interaction.followUp).toHaveBeenCalledWith({
+        content:
+          "Sub request not made. Error: Overstat provided for Player 2 does not match the overstat already linked to them. Only the player or an admin can change a linked overstat, with the /link-overstat command",
+        ephemeral: true,
+      });
+    });
   });
 
   it("Should post no-overstat instructions when core resolves no link for the player subbing in", async () => {
