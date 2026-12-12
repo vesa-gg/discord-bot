@@ -3,7 +3,7 @@ import { ListPermissionsCommand } from "../../../src/commands/permissions/list-p
 import { AlertService } from "../../../src/services/alert";
 import { DiscordService } from "../../../src/services/discord";
 import { provideMagickalMock } from "../../mocks/magickal-mock";
-import { AuthService, RolePermission } from "@vesa-gg/core";
+import { AuthService, PERMISSIONS, RolePermission } from "@vesa-gg/core";
 
 describe("List permissions", () => {
   let interaction: CustomInteraction;
@@ -83,6 +83,20 @@ describe("List permissions", () => {
       ].join("\n"),
     );
     expect(interaction.followUp).not.toHaveBeenCalled();
+  });
+
+  it("says all permissions for a role that has every one", async () => {
+    listSpy.mockResolvedValueOnce(
+      PERMISSIONS.map((permission) => ({
+        discordRoleId: "1",
+        roleName: "Head of Tech",
+        permission,
+      })),
+    );
+    await command.run(interaction);
+    expect(interaction.editReply).toHaveBeenCalledWith(
+      "**Scrim server**\nHead of Tech: all permissions",
+    );
   });
 
   it("leaves out servers with no roles", async () => {

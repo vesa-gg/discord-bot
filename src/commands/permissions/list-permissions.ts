@@ -1,7 +1,7 @@
 import { toActor } from "../../utility/utility";
 import { AdminCommand } from "../command";
 import { CustomInteraction } from "../interaction";
-import { AuthService, RolePermission } from "@vesa-gg/core";
+import { AuthService, PERMISSIONS, RolePermission } from "@vesa-gg/core";
 import { AlertService } from "../../services/alert";
 import { DiscordService } from "../../services/discord";
 
@@ -46,7 +46,7 @@ export class ListPermissionsCommand extends AdminCommand {
 
   // Roles grouped by server, one line per role with its permissions. Roles are
   // named, not mentioned, because a mention of the other server's role doesn't
-  // render. Roles the bot can't find in either server show their ID so they
+  // render. A role holding every permission says "all permissions". Roles the bot can't find in either server show their ID so they
   // can be revoked.
   format(rows: RolePermission[]): string {
     if (rows.length === 0) {
@@ -74,7 +74,11 @@ export class ListPermissionsCommand extends AdminCommand {
       const server = this.discordService.findRoleServer(roleId) ?? "missing";
       const name =
         server === "missing" ? `${role.name} (${roleId})` : role.name;
-      const permissions = role.permissions.sort().join(", ");
+      const permissions = PERMISSIONS.every((permission) =>
+        role.permissions.includes(permission),
+      )
+        ? "all permissions"
+        : role.permissions.sort().join(", ");
       lines[server].push(`${name}: ${permissions}`);
     }
 
