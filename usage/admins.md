@@ -99,7 +99,7 @@ Permissions:
 - `scrim_staff`: /compute-scrim, /close-scrim
 - `manage_signups`: /get-signups, and subbing, dropping or renaming another team
 - `manage_player_links`: /get-overstat and /link-overstat for other players, /get-user
-- `league_admin`: league admin commands like /role-assign
+- `league_admin`: league admin commands like /role-assign. /role-assign refuses roles that grant any of these permissions or Discord's Administrator permission: assign staff roles by hand
 - `manage_permissions`: /grant-permission, /revoke-permission, /list-permissions
 
 ## /revoke-permission

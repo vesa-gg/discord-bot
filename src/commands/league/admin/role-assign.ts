@@ -1,5 +1,6 @@
 import { AdminCommand } from "../../command";
 import { AuthService } from "@vesa-gg/core";
+import { PermissionFlagsBits } from "discord.js";
 import { AlertService } from "../../../services/alert";
 import { CustomInteraction } from "../../interaction";
 
@@ -42,6 +43,25 @@ export class RoleAssignmentCommand extends AdminCommand {
     if (!("editable" in role)) {
       await interaction.editReply(
         "Role sent is not of type Role, contact bot admin",
+      );
+      return;
+    }
+
+    // league_admin is for team and division roles. A role that grants bot
+    // permissions (staff roles), or Discord admin, is assigned by hand, so a
+    // League Admin can't hand themselves or anyone else more access.
+    const granted = await this.authService.permissionsFor({
+      roleIds: [role.id],
+    });
+    if (granted.size > 0) {
+      await interaction.editReply(
+        `<@&${role.id}> grants bot permissions (${[...granted].sort().join(", ")}), so it can't be assigned with /role-assign`,
+      );
+      return;
+    }
+    if (role.permissions?.has(PermissionFlagsBits.Administrator)) {
+      await interaction.editReply(
+        `<@&${role.id}> has Discord's Administrator permission, so it can't be assigned with /role-assign`,
       );
       return;
     }
