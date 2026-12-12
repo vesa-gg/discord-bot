@@ -8,6 +8,7 @@ import {
 } from "./interaction";
 import {
   AuthService,
+  Permission,
   formatDateForDiscord,
   formatTimeForDiscord,
 } from "@vesa-gg/core";
@@ -298,10 +299,14 @@ export abstract class Command extends SlashCommandBuilder {
   }
 }
 
+// A staff command: runs only for members whose roles grant `permission`
+// (role_permissions, managed with /grant-permission). Core services check the
+// same permission again, so this is the friendly early "no".
 export abstract class AdminCommand extends Command {
   constructor(
     alertService: AlertService,
     protected authService: AuthService,
+    readonly permission: Permission,
     name: string,
     description: string,
   ) {
@@ -310,8 +315,10 @@ export abstract class AdminCommand extends Command {
 
   async childExecute(interaction: CustomInteraction) {
     await interaction.invisibleReply("Checking if user is authorized");
-    if (!(await this.authService.can(toActor(interaction), "scrim_admin"))) {
-      await interaction.editReply("User calling command is not authorized");
+    if (!(await this.authService.can(toActor(interaction), this.permission))) {
+      await interaction.editReply(
+        `You need the ${this.permission} permission to run this command`,
+      );
       return;
     }
     await this.run(interaction);

@@ -87,19 +87,30 @@ Fill out the required fields: reason, prio id 1. The id can be found in the resp
 
 Optionally add prio id 2 and prio id 3
 
-## /add-admin-role
-Adds a discord role that can use the bots admin commands
+## /grant-permission
+Lets everyone with a role use one permission's commands. You need `manage_permissions`, and you can only grant permissions you have yourself
 
 Please use #bot-handling
 
-Fill out the required field: role
+Fill out the required fields: role, permission
 
-## /remove-admin-role
-Remove a discord role from being able to use the bots admin commands
+Permissions:
+- `scrim_admin`: /create-scrim, bans and prio
+- `scrim_staff`: /compute-scrim, /close-scrim
+- `manage_signups`: /get-signups, and subbing, dropping or renaming another team
+- `manage_player_links`: /get-overstat and /link-overstat for other players, /get-user
+- `league_admin`: league admin commands like /role-assign. /role-assign refuses roles that grant any of these permissions or Discord's Administrator permission: assign staff roles by hand
+- `manage_permissions`: /grant-permission, /revoke-permission, /list-permissions
+
+## /revoke-permission
+Stops a role from granting a permission. Same rules as /grant-permission, and the last role with `manage_permissions` can't lose it
 
 Please use #bot-handling
 
-Fill out the required field: role
+Fill out the required fields: role, permission
+
+## /list-permissions
+Shows every role that grants permissions and what each one grants, grouped into scrim server and league server roles. Roles the bot can't find in either server are listed separately with their ID so they can be revoked. Needs `manage_permissions`
 
 ## /get-user
 Tries to find the user linked to the overstat link provided

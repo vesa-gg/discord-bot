@@ -13,6 +13,7 @@ export class CloseScrimCommand extends AdminCommand {
     super(
       alertService,
       authService,
+      "scrim_staff",
       "close-scrim",
       "Closes the scrim, deletes the channel and all signups for the scrim",
     );

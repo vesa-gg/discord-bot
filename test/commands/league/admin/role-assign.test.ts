@@ -7,6 +7,8 @@ import {
   InteractionReplyOptions,
   Message,
   MessagePayload,
+  PermissionFlagsBits,
+  PermissionsBitField,
   ReadonlyCollection,
   Role,
   RoleResolvable,
@@ -100,6 +102,7 @@ describe("Assign roles", () => {
     memberFetchSpy.mockClear();
     addRoleSpy.mockClear();
     editReplySpy.mockClear();
+    jest.spyOn(mockAuthService, "permissionsFor").mockResolvedValue(new Set());
     followupSpy.mockClear();
   });
 
@@ -175,5 +178,37 @@ describe("Assign roles", () => {
         "456: Error: Discord hates you\n" +
         "789: Error: Discord hates you",
     );
+  });
+
+  describe("roles that grant access", () => {
+    it("Should refuse a role that grants bot permissions", async () => {
+      jest
+        .spyOn(mockAuthService, "permissionsFor")
+        .mockResolvedValueOnce(new Set(["scrim_admin", "manage_permissions"]));
+      await command.run(basicInteraction);
+      expect(mockAuthService.permissionsFor).toHaveBeenCalledWith({
+        roleIds: ["discord role id"],
+      });
+      expect(editReplySpy).toHaveBeenCalledWith(
+        "<@&discord role id> grants bot permissions (manage_permissions, scrim_admin), so it can't be assigned with /role-assign",
+      );
+      expect(memberFetchSpy).not.toHaveBeenCalled();
+      expect(addRoleSpy).not.toHaveBeenCalled();
+    });
+
+    it("Should refuse a role with Discord's Administrator permission", async () => {
+      const adminRole = {
+        ...returnedRole,
+        permissions: new PermissionsBitField(PermissionFlagsBits.Administrator),
+      } as unknown as Role;
+      jest
+        .spyOn(basicInteraction.options, "getRole")
+        .mockReturnValueOnce(adminRole);
+      await command.run(basicInteraction);
+      expect(editReplySpy).toHaveBeenCalledWith(
+        "<@&discord role id> has Discord's Administrator permission, so it can't be assigned with /role-assign",
+      );
+      expect(addRoleSpy).not.toHaveBeenCalled();
+    });
   });
 });

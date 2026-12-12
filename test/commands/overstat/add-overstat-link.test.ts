@@ -82,14 +82,14 @@ describe("Link overstat", () => {
   describe("Errors", () => {
     it("Should explain when core says the caller can't link someone else", async () => {
       linkOverstatSpy.mockRejectedValueOnce(
-        new UnauthorizedError("scrim_admin"),
+        new UnauthorizedError("manage_player_links"),
       );
       const interaction = interactionWith(otherPlayer);
 
       await command.run(interaction);
 
       expect(interaction.editReply).toHaveBeenCalledWith(
-        "Admin permissions not found for this user. You may only run this command for yourself.",
+        "You need the manage_player_links permission to run this for another player. You may only run this command for yourself.",
       );
     });
 

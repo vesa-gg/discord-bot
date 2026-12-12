@@ -16,6 +16,7 @@ export class ComputeScrimCommand extends AdminCommand {
     super(
       alertService,
       authService,
+      "scrim_staff",
       "compute-scrim",
       "Computes stats for this scrim",
     );

@@ -27,6 +27,7 @@ export class ScrimBanCommand extends AdminCommand {
     super(
       alertService,
       authService,
+      "scrim_admin",
       "scrim-ban",
       "Adds a ban entry for up to three players",
     );

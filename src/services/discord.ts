@@ -16,6 +16,19 @@ export class DiscordService implements ScrimNotifier {
     private staticValueService: StaticValueService,
   ) {}
 
+  // Which of our servers a role belongs to, from the bot's role cache. Null
+  // when neither server has it (deleted, or the bot isn't in that server).
+  findRoleServer(roleId: string): "scrim" | "league" | null {
+    const { scrim, league } = appConfig.discord.guildId;
+    if (this.client.guilds.cache.get(scrim)?.roles.cache.has(roleId)) {
+      return "scrim";
+    }
+    if (this.client.guilds.cache.get(league)?.roles.cache.has(roleId)) {
+      return "league";
+    }
+    return null;
+  }
+
   async updateSignupPostDescription(scrim: Scrim, signupCount: number) {
     const instructionText = await this.staticValueService.getInstructionText(
       scrim.scrimType,

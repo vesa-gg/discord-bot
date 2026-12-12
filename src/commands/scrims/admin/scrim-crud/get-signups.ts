@@ -26,6 +26,7 @@ export class GetSignupsCommand extends AdminCommand {
     super(
       alertService,
       authService,
+      "manage_signups",
       "get-signups",
       "Gets signups for this scrim",
     );

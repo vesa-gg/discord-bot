@@ -57,7 +57,7 @@ describe("Get user", () => {
       .spyOn(mockAuthService, "can")
       .mockImplementation((actor, permission) =>
         Promise.resolve(
-          permission === "scrim_admin" &&
+          permission === "manage_player_links" &&
             actor.roleIds.includes("discord admin id"),
         ),
       );

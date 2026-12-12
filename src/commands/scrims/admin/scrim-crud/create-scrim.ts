@@ -34,6 +34,7 @@ export class CreateScrimCommand extends AdminCommand {
     super(
       alertService,
       authService,
+      "scrim_admin",
       "create-scrim",
       "Creates a new scrim, including a new forum post and signup instructions",
     );
