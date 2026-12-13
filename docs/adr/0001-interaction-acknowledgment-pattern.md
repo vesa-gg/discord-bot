@@ -58,7 +58,9 @@ The `invisibleReply()` pattern avoids the catch-22 entirely:
 - **Users can retry easily.** The ephemeral reply stays visible to the user while they fix the issue and re-run the command.
 - **Command context can be added manually where it matters.** If it is important to display who ran a command (e.g. a successful signup), `<@userId>` can be included in the success message directly. This is more flexible than Discord's automatic display anyway.
 
-The `deferReply()` pattern remains in the league commands (`league-signup`, `roster-change`, `sub-request`) where it was already established. Those commands have a different structure: pre-validation early exits fire before `deferReply()` using `invisibleReply()`, and `deferReply()` is only called once validation passes, making the success-path tradeoff acceptable there.
+The `deferReply()` pattern remains in the league commands (`roster-change`, `sub-request`) where it was already established. Those commands have a different structure: pre-validation early exits fire before `deferReply()` using `invisibleReply()`, and `deferReply()` is only called once validation passes, making the success-path tradeoff acceptable there.
+
+`league-signup` also used `deferReply()` until December 2026. It now only replies with a link to the website's signup page, so it has no async work to acknowledge.
 
 ## Consequences
 

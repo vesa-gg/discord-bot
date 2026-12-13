@@ -43,7 +43,7 @@ describe("League signup", () => {
       {
         type: ComponentType.Button,
         style: ButtonStyle.Link,
-        label: "Sign up on vesa.gg",
+        label: "Sign up on the website",
         url: "https://dev.vesa.gg/league/signup",
       },
     ]);

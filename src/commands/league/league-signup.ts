@@ -26,7 +26,7 @@ export class LeagueSignupCommand extends MemberCommand {
       appConfig.websiteUrl || DEFAULT_WEBSITE_URL,
     );
     const button = new ButtonBuilder()
-      .setLabel("Sign up on vesa.gg")
+      .setLabel("Sign up on the website")
       .setStyle(ButtonStyle.Link)
       .setURL(signupUrl);
     await interaction.reply({
