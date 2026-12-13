@@ -25,6 +25,7 @@ warn_if_missing "GOOGLE_KEY_EMAIL" "default_key_email"
 warn_if_missing "GOOGLE_CLIENT_ID" "default_client_id"
 warn_if_missing "GOOGLE_KEY_CERT_URL" "default_key_cert_url"
 warn_if_missing "HUGGING_FACE_TOKEN" "default_hugging_face_token"
+warn_if_missing "WEBSITE_URL" "https://vesa.gg"
 
 cat > $config_file_location <<EOF
 {
@@ -43,7 +44,8 @@ cat > $config_file_location <<EOF
       "subdomain": "local",
       "region": "local"
     },
-    "huggingFaceToken": "${HUGGING_FACE_TOKEN}"
+    "huggingFaceToken": "${HUGGING_FACE_TOKEN}",
+    "websiteUrl": "https://dev.vesa.gg"
   },
   "prod": {
     "lobbySize": ${LOBBY_SIZE},
@@ -60,7 +62,8 @@ cat > $config_file_location <<EOF
       "subdomain": "${NHOST_SUBDOMAIN}",
       "region": "${NHOST_REGION}"
     },
-    "huggingFaceToken": "${HUGGING_FACE_TOKEN}"
+    "huggingFaceToken": "${HUGGING_FACE_TOKEN}",
+    "websiteUrl": "${WEBSITE_URL}"
   }
 }
 EOF

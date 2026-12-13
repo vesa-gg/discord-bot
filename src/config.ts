@@ -12,6 +12,8 @@ export interface AppConfig {
   };
   nhost: { adminSecret: string; subdomain: string; region: string };
   huggingFaceToken: string;
+  // Base URL of the VESA website, e.g. https://vesa.gg (no trailing slash)
+  websiteUrl: string;
 }
 
 export interface ConfigFile {
