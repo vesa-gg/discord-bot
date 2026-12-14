@@ -12,6 +12,9 @@ export interface AppConfig {
   };
   nhost: { adminSecret: string; subdomain: string; region: string };
   huggingFaceToken: string;
+  // Base URL of the VESA website, e.g. https://vesa.gg. Optional: the
+  // league-signup command falls back to https://vesa.gg
+  websiteUrl?: string;
 }
 
 export interface ConfigFile {

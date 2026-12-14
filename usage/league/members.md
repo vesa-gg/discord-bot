@@ -3,21 +3,9 @@
 Commands any member can use
 
 ## /league-signup
-Signup for the current league season
+Links you to the league signup page on the website, https://vesa.gg/league/signup
 
-![signup example image](/usage/assets/league/signup-1.png)
-![signup example image](/usage/assets/league/signup-2.png)
-![signup example image](/usage/assets/league/signup-3.png)
-![signup example image](/usage/assets/league/signup-4.png)
-![signup example image](/usage/assets/league/signup-5.png)
-
-![success image](/usage/assets/league/signup-success.png)
-
-To be used in the #league-signups channel
-
-Fill out the required fields: team name, player 1, player 2, player 3, comp experience, player1-rank, player1-s12-vesa-division, player1-overstat-link, player1-platform, player2-rank, player2-s12-vesa-division, player2-overstat-link, player2-platform, player3-rank, player3-s12-vesa-division, player3-overstat-link, player3-platform,
-
-Optionally: days unable to play, additional comments
+League signups, including any application questions for the season, are done on the website. One player signs up the whole team there.
 
 ## /sub-request
 Request a substitute player for a specific week

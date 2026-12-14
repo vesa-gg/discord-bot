@@ -101,7 +101,7 @@ export const scrimCommands: Command[] = [
 ];
 
 export const leagueCommands: Command[] = [
-  new LeagueSignupCommand(alertService, leagueService),
+  new LeagueSignupCommand(alertService),
   new LeagueSubRequestCommand(
     alertService,
     leagueService,

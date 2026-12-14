@@ -144,7 +144,7 @@ When adding a command, choose the correct group. Commands that span both communi
 
 ### Interaction Acknowledgment
 
-Default to `invisibleReply()` for async commands (see ADR-0001). The `deferReply()` pattern is reserved for the existing league commands (`league-signup`, `roster-change`, `sub-request`) where pre-validation early exits use `invisibleReply()` before `deferReply()` is called.
+Default to `invisibleReply()` for async commands (see ADR-0001). The `deferReply()` pattern is reserved for the existing league commands (`roster-change`, `sub-request`) where pre-validation early exits use `invisibleReply()` before `deferReply()` is called.
 
 ### Services
 
@@ -229,7 +229,7 @@ Use `jest.mock("../../src/config", ...)` at the top of test files that reference
 - `config.json` at root is used for local dev (never committed with real secrets)
 - Production runs on Heroku with env variables auto-populated by `scripts/create-config.sh` during `heroku-prebuild`
 - Two environments: `dev` and `prod`, selected by `NODE_ENV`
-- Key config values: Discord token, guild IDs (separate for scrims and league), Nhost credentials, HuggingFace token
+- Key config values: Discord token, guild IDs (separate for scrims and league), Nhost credentials, HuggingFace token, website URL (`websiteUrl`, from `WEBSITE_URL` in prod, defaults to https://vesa.gg)
 
 ---
 

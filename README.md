@@ -36,7 +36,8 @@ The config file should contain:
       "adminSecret": "nhost-admin-secret",
       "subdomain": "local",
       "region": "local"
-    }
+    },
+    "websiteUrl": "https://dev.vesa.gg"
   },
   "prod": {
     "lobbySize": 20,
@@ -51,13 +52,18 @@ The config file should contain:
       "adminSecret": "NHOST_SECRET",
       "subdomain": "NHOST_SUBDOMAIN",
       "region": "NHOST_REGION"
-    }
+    },
+    "websiteUrl": "https://vesa.gg"
   }
 }
 ```
 Where DISCORD_BOT_TOKEN is the bot token taken from the discord application portal bot page
 DISCORD_CLIENT_ID is the application ID from the discord application portal general information page
 DISCORD_GUILD_ID is the server ID of the server the bot is running in
+
+`websiteUrl` is the website `/league-signup` links to. It must include `https://`, and defaults to https://vesa.gg if left out.
+
+> **Don't submit test signups on dev.vesa.gg or vesa.gg.** Both use production data, not your local database, so a team signed up there is real.
 
 The key file 
 You can create the template config files by running: (need to have jq installed)
