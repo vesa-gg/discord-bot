@@ -15,7 +15,7 @@ Deploys automatically to Heroku from the `main` branch.
 - `node_modules/@vesa-gg/core/docs/README.md`: an index of core's feature briefs and ADRs.
 - Then the brief and every ADR the change touches. They're the rules at the core version this repo pins.
 
-Some rules core can't enforce itself, because they need Discord, so the bot has to. For example, core ADR 0006: only players new to a team must be in the League Discord. **The bot doesn't follow ADR 0006 yet:** its league commands still require all three players to be in the League Discord on every change. Fixing that is planned. If the bot needs a rule to change, change the doc in core first.
+Some rules core can't enforce itself, because they need Discord, so the bot has to. For example, core ADR 0006: only players new to a team must be in the League Discord. The bot has nothing to check for this one: it no longer takes league signups (`/league-signup` links to the website), and `/roster-change` is only available in the League Discord, so its players are picked from there. If the bot needs a rule to change, change the doc in core first.
 
 If `node_modules/@vesa-gg/core/docs/` is missing (a core version from before it shipped its docs), read them on GitHub at the pinned tag.
 
