@@ -11,11 +11,12 @@ What staff would need to manage the league through the database and website. Goo
 - **Team roster lookup** — `league_team_players → league_teams → players` gives name, slot, rank, platform, overstat link for every signed-up team.
 - **Signup history** — `league_teams` with `status`, `submitted_at`, and `days_unable_to_play` / `comp_knowledge` / `additional_comments`. Signup number is derived at query time by ranking teams within the season by `submitted_at`, excluding dropped teams.
 - **Sub request and roster change records** — tables exist with `status` fields and full player details.
-- **Lobby tracking** — `league_lobbies` + `league_team_lobbies` lets staff record which teams played in which lobby each week (placement and regular season).
 
 ---
 
 ## Gaps and What to Build
+
+**Lobby tracking doesn't work yet.** The `league_lobbies` and `league_team_lobbies` tables exist, but no code reads or writes them. Sorting teams into lobbies is the job of core's lobby board (not merged yet), which takes its teams from `league_teams` and stores placements in its own tables. It records where teams were sorted, not which games they played.
 
 ### 1. Unique Team Names Within a Season
 
@@ -36,6 +37,8 @@ What staff would need to manage the league through the database and website. Goo
 ---
 
 ### 4. Scoring Layer
+
+> **Table design undecided.** The SQL below builds on `league_lobbies`, which nothing fills in. Whoever builds this first has to choose between filling the old lobby tables from the lobby board and core's planned season schedule, or replacing them with new game tables. That choice belongs in a core brief for league game data.
 
 **Problem:** There is no way to record match results. `league_lobbies` has an `overstat_id` but nothing is stored locally. Without stored results, there are no per-week point totals, no standings table, and no basis for manual adjustments.
 
@@ -99,6 +102,8 @@ A team's true point total for a week = `SUM(game_results.points)` + `SUM(adjustm
 
 ### 6. Forfeit and No-Show Tracking
 
+> **Table design undecided.** The SQL below builds on `league_team_lobbies`, which nothing fills in. Whoever builds this first has to choose between filling the old lobby tables from the lobby board and core's planned season schedule, or replacing them with new game tables. That choice belongs in a core brief for league game data.
+
 **Problem:** There is no way to record that a team didn't play a given week (bye, no-show, forfeit). This matters because a team that forfeits still needs a lobby row for that week so the absence is recorded, but they should receive 0 points rather than be omitted from standings.
 
 **Fix:** Add a `status` column to `league_team_lobbies`:
@@ -121,16 +126,16 @@ When computing standings, a row with `status != 'played'` contributes 0 game poi
 
 ## Summary — Migration Order
 
-These can be done independently but the scoring layer (items 4 and 5) should be built together since point adjustments are only meaningful once raw game points exist.
+The scoring layer (items 4 and 5) should be built together since point adjustments are only meaningful once raw game points exist.
 
 | Item | What | Complexity |
 |----------|------|------------|
 | 1 | Unique team names within a season | None — core keeps names non-unique |
 | 2 | A team's division | None here — comes from core's lobby board |
 | 3 | Approval audit trail on sub/roster tables | None here — covered by core's specs |
-| 4 | `league_games` + `league_game_results` | Medium — new tables, bot commands to enter results |
+| 4 | `league_games` + `league_game_results` | Medium — table design undecided, plus a way to enter results |
 | 5 | `league_point_adjustments` | Low once scoring exists — new table, one staff command |
-| 6 | Forfeit/no-show status on `league_team_lobbies` | Low — one ALTER |
+| 6 | Forfeit/no-show status on `league_team_lobbies` | Depends on item 4 — needs a record of who was due to play each match day |
 | 7 | Match start times | None here — covered by core's season schedule |
 
-Item 6 only needs the column added in core and a website UI to fill it in. Items 4–5 also need a way for staff to enter results without database access.
+Items 4 and 6 both need a record of each match day's lobbies first, so settle that design before building either. Items 4–6 also need a way for staff to enter data without database access.

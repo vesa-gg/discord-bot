@@ -269,6 +269,9 @@ Schema, Hasura metadata and permission changes live only in core's `nhost/` (mig
 
 - **Merging to core's `main` deploys the migration to production Nhost** (Nhost Git integration) and tags a core release. The bot picks up code that uses the change only when its pinned `github:vesa-gg/core#vX.Y.Z` is bumped.
 - So production runs the new schema with the old pinned bot code for a while. Schema changes must be backward compatible: add first, bump the bot, and drop old columns or tables only in a later core PR.
+- Core's approved plans make two exceptions. Neither has shipped yet:
+  - The [roster changes](https://github.com/vesa-gg/core/blob/main/docs/specs/roster-changes.md#rollout-and-testing) migration drops columns the old bot still writes, so Nhost refuses its roster changes until the new bot is out. The [Nhost-first bot release](https://github.com/vesa-gg/core/blob/main/docs/specs/sub-requests.md#bot-release-nhost-first-shared) must be live before that migration, so teams are told the change failed.
+  - The rename of `manage_signups` to `manage_signups_scrims` ([core ADR 0004](https://github.com/vesa-gg/core/blob/main/docs/adr/0004-signup-permissions-are-split-into-scrims-and-league.md)) must deploy together with the bot release that uses the new name. Until both are out, scrim staff are refused.
 - A bot PR that relies on a new table or column must not merge before the core PR containing its migration has merged.
 
 ---
@@ -280,7 +283,8 @@ Schema, Hasura metadata and permission changes live only in core's `nhost/` (mig
 - **Prio (Priority)**: An amount applied to a player for a date range, with a reason. In regular scrims, positive moves their team up the signup order and negative (low prio) moves it down. League scrims ignore positive prio and rank teams by league roster instead, but low prio still applies. Tournaments ignore prio entirely.
 - **Ban**: Prevents a player from signing up for scrims during a date range.
 - **Overstat**: Third-party Apex stats platform. Players link their Overstat profile to get stats tracked.
-- **MMR/ELO**: Player skill rating stored on the `players` table.
+- **MMR**: Player skill rating used to seed scrim lobbies (`/get-signups`). It isn't in the database tables: core's `MmrService` reads it from a file in Nhost storage (or from APM if `FETCH_MMR_FROM_APM` is set), matches players by Overstat ID, and caches it for 12 hours.
+- **ELO**: A separate rating, stored on the `players` table.
 - **League**: A structured league season, separate from scrims. Teams sign up on the website. The bot's sub requests and roster changes still use Google Sheets as primary, with Nhost as a shadow (ADR-0011). Core ADR 0009 plans to make Nhost primary and keep the sheet as a backup.
 
 ---
