@@ -22,7 +22,7 @@ Install dependencies
 npm install
 ```
 
-To run the tests, you'll need to add a config.json file to the root directory. To use anything that touches Google Sheets (`/sub-request`, `/roster-change`, and prio in league scrims), you'll also need a service-account-key.json file there.
+To run the tests, you'll need to add a config.json file to the root directory. `/sub-request` and `/roster-change` also save to Google Sheets, which needs a service-account-key.json file there. Without it they still save to Nhost, and send an alert.
 
 The config file should contain:
 ```json
@@ -161,7 +161,7 @@ Core's seeds use TheHeuman's test server. For your own, add these in the local H
 
 **Things that catch people out locally**
 
-* **`/sub-request` and `/roster-change` need a season whose signups are open.** Otherwise they fail with "No season found with active signups". Placement day subs don't, since they're only posted in Discord. The seeded test season, `S15 (local test)`, closes signups 10 days after it's first seeded, and seeding again doesn't move the dates: change its `signup_end_date` in the console.
+* **`/sub-request` and `/roster-change` need an open season:** its signups have opened and its `end_date` hasn't passed. Otherwise they fail with "No league season is open right now". The seeded test season, `S15 (local test)`, ends about 10 weeks after it's first seeded, and seeding again doesn't move the dates: change its `end_date` in the console. If two seasons are open and the team name and start dates don't settle which one is meant, the commands save nothing and say to ask a League admin.
 * **Google Sheets has no local version.** The seeded seasons point at a real spreadsheet, so those two commands write to it, and your service account needs access.
 * **`/compute-scrim` uploads to the real VESA Hugging Face dataset** if `dev.huggingFaceToken` is a real token. Leave the placeholder in: the upload fails with an alert, but the scrim is still computed.
 * **MMR columns in `/get-signups` are empty** because the MMR file isn't in local storage. Start the bot with `FETCH_MMR_FROM_APM=1` to fetch it from the APM website instead. The result is cached in `mmr-cache.json` for 12 hours.

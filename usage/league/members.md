@@ -12,16 +12,22 @@ Request a substitute player for a specific week
 
 ![sub request command](/usage/assets/league/sub-request.png)
 
+The bot posts your request in the channel. It no longer includes the sheet link shown here:
+
 ![sub request success](/usage/assets/league/sub-request-success.png)
 
 Fill out the required fields: team-name, team-division, week-number, player-out, player-in, player-in-overstat-link, player-in-division
 
 Optionally: player-out-overstat-link (only needed if not already linked), additional-comments
 
+Placement days follow the same rules as other weeks: the sub can't be from a higher division than the team, and the player going out needs an Overstat link (or "None").
+
 ## /roster-change
 Request a permanent roster change
 
 ![roster change command](/usage/assets/league/roster-change.png)
+
+The bot posts your request in the channel. It no longer includes the sheet link shown here:
 
 ![roster change success](/usage/assets/league/roster-change-success.png)
 

@@ -31,4 +31,39 @@ export class LeagueCommandHelper {
     }
     await interaction.followUp({ content: message, ephemeral: true });
   }
+
+  /**
+   * Posts a request that core has already saved. A Discord failure here must
+   * not read as "not made", or the team sends the request again.
+   */
+  static async POST_SAVED_REQUEST(
+    interaction: CustomInteraction,
+    request: { type: string; teamName: string },
+    post: string,
+    noOverstat?: { post: string; privateMessage: string },
+  ): Promise<void> {
+    try {
+      await interaction.followUp(post);
+    } catch (e) {
+      console.error(`Could not post saved ${request.type}`, e);
+      await this.REPLY_PRIVATELY(
+        interaction,
+        `Problem posting your ${request.type} for __${request.teamName}__ to Discord. It was saved, so please don't resubmit it. Ping an admin with this error message so they can review it\n${e}`,
+      );
+    }
+    if (!noOverstat) {
+      return;
+    }
+    try {
+      await interaction.followUp(noOverstat.post);
+    } catch (e) {
+      console.error("Could not post no-overstat instructions", e);
+      // Not REPLY_PRIVATELY: the first follow-up takes the place of the
+      // deferred reply, so deleting that would delete the public post.
+      await interaction.followUp({
+        content: noOverstat.privateMessage,
+        ephemeral: true,
+      });
+    }
+  }
 }
