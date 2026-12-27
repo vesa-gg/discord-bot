@@ -5,7 +5,7 @@ Commands any member can use
 ## /league-signup
 Links you to the league signup page on the website, https://vesa.gg/league/signup
 
-League signups, including any application questions for the season, are done on the website. One player signs up the whole team there.
+League signups, including any application questions for the season, are done on the website. One player signs up the whole team there. They must be one of the team's three players, and all three must be in the league Discord.
 
 ## /sub-request
 Request a substitute player for a specific week

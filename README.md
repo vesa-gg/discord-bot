@@ -194,7 +194,7 @@ All schema, permission and Hasura metadata changes go in **core** (`core/nhost/`
 2. Open a PR in core. **Merging to core's `main` deploys the migration to production Nhost** (Nhost Git integration) and tags a new core release.
 3. Bump the pinned `github:vesa-gg/core#vX.Y.Z` in this repo's `package.json` to pick up code that uses the change, then merge here to deploy the bot.
 
-Between steps 2 and 3, production runs the new schema with the old bot code. So schema changes must be backward compatible: add first, move the bot over, and drop old columns or tables only in a later core PR once no pinned consumer uses them. Core has approved two exceptions, listed in [AGENTS.md](AGENTS.md#database-changes). See core's `vesa-backend-migration-plan.md` §3 for details.
+Between steps 2 and 3, production runs the new schema with the old bot code. So schema changes must be backward compatible: add first, move the bot over, and drop old columns or tables only in a later core PR once no pinned consumer uses them. Core has approved two exceptions that affect the bot, listed in [AGENTS.md](AGENTS.md#database-changes). See core's `vesa-backend-migration-plan.md` §3 for details.
 
 ## Install on discord server:
 

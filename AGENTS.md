@@ -269,7 +269,7 @@ Schema, Hasura metadata and permission changes live only in core's `nhost/` (mig
 
 - **Merging to core's `main` deploys the migration to production Nhost** (Nhost Git integration) and tags a core release. The bot picks up code that uses the change only when its pinned `github:vesa-gg/core#vX.Y.Z` is bumped.
 - So production runs the new schema with the old pinned bot code for a while. Schema changes must be backward compatible: add first, bump the bot, and drop old columns or tables only in a later core PR.
-- Core's approved plans make two exceptions. Neither has shipped yet:
+- Core's approved plans make two exceptions that affect the bot. Neither has shipped yet:
   - The [roster changes](https://github.com/vesa-gg/core/blob/main/docs/specs/roster-changes.md#rollout-and-testing) migration drops columns the old bot still writes, so Nhost refuses its roster changes until the new bot is out. The [Nhost-first bot release](https://github.com/vesa-gg/core/blob/main/docs/specs/sub-requests.md#bot-release-nhost-first-shared) must be live before that migration, so teams are told the change failed.
   - The rename of `manage_signups` to `manage_signups_scrims` ([core ADR 0004](https://github.com/vesa-gg/core/blob/main/docs/adr/0004-signup-permissions-are-split-into-scrims-and-league.md)) must deploy together with the bot release that uses the new name. Until both are out, scrim staff are refused.
 - A bot PR that relies on a new table or column must not merge before the core PR containing its migration has merged.

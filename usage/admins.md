@@ -78,7 +78,7 @@ Please use the usual low prio channel
 
 Fill out the required fields: amount (negative for low prio), reason, player 1, end date
 
-Start date defaults to the current eastern date, but can be specified with the start date option
+Start date defaults to when you run the command, but can be specified with the startdate option
 
 Optionally add player 2 and player 3
 
@@ -87,9 +87,9 @@ Expunge up to three prio entries. This deletes a specific entry, it does not rem
 
 Please use the usual low prio channel
 
-Fill out the required fields: reason, prio id 1. The id can be found in the response to the command where prio was added
+Fill out the required field: prio-id1. The id can be found in the response to the command where prio was added
 
-Optionally add prio id 2 and prio id 3
+Optionally add prio-id2 and prio-id3
 
 ## /scrim-ban
 Ban up to three players from signing up for scrims, or being subbed in, until the end date
