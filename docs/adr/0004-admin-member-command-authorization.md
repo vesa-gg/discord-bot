@@ -19,11 +19,11 @@ Two abstract subclasses of `Command` enforce the authorization boundary:
 - **`AdminCommand`**: `childExecute()` sends an ephemeral acknowledgment, checks `authService.can(toActor(interaction), permission)` for the permission the command passes to its constructor (originally `memberIsAdmin()`, then always `"scrim_admin"`), and only calls `run()` if the check passes. Unauthorized callers receive an ephemeral error and `run()` is never invoked.
 - **`MemberCommand`**: `childExecute()` calls `run()` directly with no auth check.
 
-A command's authorization level is determined entirely by which class it extends. There is no flag to set, no check to add in `run()`.
+Which class a command extends decides whether it's checked at all, and the permission an `AdminCommand` passes to its constructor decides who gets through. There is no check to add in `run()`, but the permission has to be the right one: too broad a choice lets in the wrong people.
 
 ## Consequences
 
 - Authorization is opt-out by structure: to write an admin command, you extend `AdminCommand`. It is impossible to forget the check.
 - `run()` can assume the caller is authorized. No auth logic appears in business logic methods.
-- Adding a third authorization tier (e.g. moderator-only) means adding a third subclass — the pattern scales cleanly.
+- Restricting a command to a different group (e.g. moderators only) means passing a different permission, not adding a subclass. A new permission is added in core first (its `PERMISSIONS` list and a migration).
 - `AdminCommand` adds one round-trip to the DB (`can()`, which reads `role_permissions`) before any command work begins. For admin commands this is acceptable; if latency became a concern, the result could be cached (core's `AuthService` has no cache today, so role changes apply on the next command).

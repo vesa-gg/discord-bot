@@ -92,7 +92,7 @@ export class CurrentPositionCommand extends MemberCommand {
         const positiveIsPlural = teamsWithPrio.positive !== 1;
         const negativeIsPlural = teamsWithPrio.negative !== 1;
         const positiveMessage = `There ${positiveIsPlural ? "are" : "is"} ${teamsWithPrio.positive} ${qualifier}team${positiveIsPlural ? "s" : ""} in this scrim with positive prio`;
-        const negativeMessage = `There ${positiveIsPlural ? "are" : "is"} ${teamsWithPrio.negative} ${qualifier}team${negativeIsPlural ? "s" : ""} in this scrim with negative prio`;
+        const negativeMessage = `There ${negativeIsPlural ? "are" : "is"} ${teamsWithPrio.negative} ${qualifier}team${negativeIsPlural ? "s" : ""} in this scrim with negative prio`;
         replyArray.push(positiveMessage);
         replyArray.push(negativeMessage);
       }

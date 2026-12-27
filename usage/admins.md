@@ -4,7 +4,7 @@ Commands only admins can use.
 The general flow:
 
 * Signup post is created with the /create-scrim command
-* When lobby sorting is to begin /get-signups is called to get all the teams (low prio teams are automatically moved to wait list)
+* When lobby sorting is to begin /get-signups is called to get all the teams (teams are sorted by prio, so low prio teams are last and the first to be wait listed if the lobbies don't fill evenly)
 * When scrim is completed /compute-scrim is ran to collate all stats for the players in the scrim, this can be ran multiple times if scrim has multiple lobbies
 * After all lobbies have been computed you can use /close-scrim to delete the signup post (this is a destructive command, you will not be able to compute after closing)
 
@@ -16,7 +16,7 @@ Creates a scrim, creates the associated signup post in the forum specified when 
 
 Please use #bot-handling in area-51 for now to run this command
 
-Fill out the required fields: Forum to post it in, datetime ( mm/dd hha. Ex: 1/26 8pm)
+Fill out the required fields: datetime ( mm/dd hha. Ex: 1/26 8pm), forum-channel (the forum to post it in), scrim-type (regular, tournament or league)
 
 The bot is programmed to take eastern time
 
@@ -29,7 +29,14 @@ Get the signups for a scrim, only sends the list to the user calling the command
 ![Get signups](/usage/assets/admins/get-signups.png)
 ![Get signups success](/usage/assets/admins/get-signups-success.png)
 
-In addition to replying with all the teams it also returns a csv, you can download this csv and then import it into a google sheet by using `file -> import -> select your downloaded file -> and then choosing "append to current sheet" for import location`
+In addition to replying with all the teams it also returns csv files:
+
+* `signups.csv`: every team in prio order, with the wait list at the end
+* `signups-mmr.csv`: the main list split into lobbies by average team MMR, strongest first. Teams with a player missing MMR are at the top, marked UNKNOWN, so you can place them by hand. Only included when there are at least two full lobbies
+
+MMR is saved for up to 12 hours. Set the optional refresh-mmr field to true to fetch it again
+
+You can download a csv and then import it into a google sheet by using `file -> import -> select your downloaded file -> and then choosing "append to current sheet" for import location`
 
 ![Google sheet import](/usage/assets/admins/get-signups-google.png)
 
@@ -71,7 +78,7 @@ Please use the usual low prio channel
 
 Fill out the required fields: amount (negative for low prio), reason, player 1, end date
 
-Start date defaults to the current eastern date, but can be specified with the start date option
+Start date defaults to when you run the command, but can be specified with the startdate option
 
 Optionally add player 2 and player 3
 
@@ -80,12 +87,31 @@ Expunge up to three prio entries. This deletes a specific entry, it does not rem
 
 Please use the usual low prio channel
 
-![Expunge prio](/usage/assets/admins/expunge-prio.png)
-![Expunge prio success](/usage/assets/admins/expunge-prio-success.png)
+Fill out the required field: prio-id1. The id can be found in the response to the command where prio was added
 
-Fill out the required fields: reason, prio id 1. The id can be found in the response to the command where prio was added
+Optionally add prio-id2 and prio-id3
 
-Optionally add prio id 2 and prio id 3
+## /scrim-ban
+Ban up to three players from signing up for scrims, or being subbed in, until the end date
+
+This also removes any team a banned player is already on from active scrims during the ban. The reply lists the teams that were removed, and any you need to remove by hand
+
+Fill out the required fields: user1, enddate, reason. The ban lasts through the whole end date, Eastern time
+
+Start date defaults to when you run the command, but can be specified with the startdate option
+
+Optionally add user2 and user3
+
+The reply includes a ban id for each player. You need it to remove the ban with /expunge-ban
+
+## /expunge-ban
+Expunge up to three bans. This deletes specific ban entries, so a player with more than one ban is still banned by the others
+
+It does not put back any teams that /scrim-ban removed, they have to sign up again
+
+Fill out the required field: ban-id1. The id can be found in the response to the /scrim-ban command
+
+Optionally add ban-id2 and ban-id3
 
 ## /grant-permission
 Lets everyone with a role use one permission's commands. You need `manage_permissions`, and you can only grant permissions you have yourself
@@ -94,13 +120,7 @@ Please use #bot-handling
 
 Fill out the required fields: role, permission
 
-Permissions:
-- `scrim_admin`: /create-scrim, bans and prio
-- `scrim_staff`: /compute-scrim, /close-scrim
-- `manage_signups`: /get-signups, and subbing, dropping or renaming another team
-- `manage_player_links`: /get-overstat and /link-overstat for other players, /get-user
-- `league_admin`: league admin commands like /role-assign. /role-assign refuses roles that grant any of these permissions or Discord's Administrator permission: assign staff roles by hand
-- `manage_permissions`: /grant-permission, /revoke-permission, /list-permissions
+The command lists every permission you can pick. For what each one allows, see [core's permissions list](https://github.com/vesa-gg/core/blob/main/docs/business-rules.md#who-can-do-what-permissions)
 
 ## /revoke-permission
 Stops a role from granting a permission. Same rules as /grant-permission, and the last role with `manage_permissions` can't lose it
@@ -111,6 +131,13 @@ Fill out the required fields: role, permission
 
 ## /list-permissions
 Shows every role that grants permissions and what each one grants, grouped into scrim server and league server roles. Roles the bot can't find in either server are listed separately with their ID so they can be revoked. Needs `manage_permissions`
+
+## /role-assign
+Gives one role to a list of users in the league server. Needs `league_admin`
+
+Fill out the required fields: role, user-ids. Separate the user IDs with spaces or commas
+
+It refuses roles that grant bot permissions or Discord's Administrator permission, assign those by hand. The reply says how many users got the role, and lists any that failed with the reason
 
 ## /get-user
 Tries to find the user linked to the overstat link provided

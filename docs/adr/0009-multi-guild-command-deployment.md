@@ -8,7 +8,7 @@
 The bot serves two distinct communities with different needs:
 
 - **Scrim players** use commands to sign up for scrims, manage team rosters, drop out, and check positions.
-- **League players** use commands to sign up for the league season, request subs, and make roster changes.
+- **League players** use commands to request subs and make roster changes, and to get the link to the website's league signup page.
 
 These communities exist in separate Discord servers (guilds). All commands could be deployed to all guilds, but this would expose scrim commands to league players and vice versa — cluttering the slash command menu with irrelevant commands.
 

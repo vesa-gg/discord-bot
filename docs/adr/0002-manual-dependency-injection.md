@@ -16,9 +16,9 @@ Services depend on each other and on external resources (the database, the Disco
 Manual wiring in `src/services/index.ts`. Services are instantiated in dependency order — leaf services first, aggregators last — and exported as named constants:
 
 ```typescript
-export const overstatService = new OverstatService(nhostDb);
+export const overstatService = new OverstatService(nhostDb, authService);
 export const alertService = new AlertService(client, staticValueService);
-export const scrimService = new ScrimService(nhostDb, overstatService, huggingFaceService, alertService);
+export const scrimService = new ScrimService(nhostDb, overstatService, huggingFaceService, alertService, authService);
 // ...
 ```
 

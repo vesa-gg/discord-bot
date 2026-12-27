@@ -1,6 +1,8 @@
 # League Staff DB Roadmap
 
-What the current schema supports, what it doesn't, and what needs to be built for staff to manage the league entirely through the database (and a future website) without relying on Google Sheets.
+> **Belongs in core.** The league schema and rules live in [core](https://github.com/vesa-gg/core), so any of this work happens there. [Core's docs](https://github.com/vesa-gg/core/blob/main/docs/README.md) win wherever this differs. The SQL below is a design sketch: make the change as a migration in core's `nhost/`, never by hand.
+
+What staff would need to manage the league through the database and website. Google Sheets stays as a backup. Items 1, 2, 3 and 7 are settled by core's specs; items 4, 5 and 6 aren't covered there yet.
 
 ---
 
@@ -9,64 +11,34 @@ What the current schema supports, what it doesn't, and what needs to be built fo
 - **Team roster lookup** — `league_team_players → league_teams → players` gives name, slot, rank, platform, overstat link for every signed-up team.
 - **Signup history** — `league_teams` with `status`, `submitted_at`, and `days_unable_to_play` / `comp_knowledge` / `additional_comments`. Signup number is derived at query time by ranking teams within the season by `submitted_at`, excluding dropped teams.
 - **Sub request and roster change records** — tables exist with `status` fields and full player details.
-- **Lobby tracking** — `league_lobbies` + `league_team_lobbies` lets staff record which teams played in which lobby each week (placement and regular season).
 
 ---
 
 ## Gaps and What to Build
 
+**Lobby tracking doesn't work yet.** The `league_lobbies` and `league_team_lobbies` tables exist, but no code reads or writes them. Sorting teams into lobbies is the job of core's lobby board (not merged yet), which takes its teams from `league_teams` and stores placements in its own tables. It records where teams were sorted, not which games they played.
+
 ### 1. Unique Team Names Within a Season
 
-**Problem:** `league_teams` has no uniqueness constraint on `(season_id, team_name)`. While Sheets is the primary repository this is intentional — Sheets allows duplicate team names and enforcing uniqueness in the shadow DB would cause the mirror to fail on legitimate Sheets signups. Once Sheets is retired, duplicate team names become a real problem: `getLeagueTeamIdByName` resolves a sub request or roster change to a team by name alone, and if two teams share a name the result is non-deterministic.
-
-**Fix:** Add a unique index once Sheets is no longer primary:
-
-```sql
-CREATE UNIQUE INDEX league_teams_season_id_team_name_idx ON public.league_teams(season_id, team_name);
-```
-
-The existing non-unique index `league_teams_season_id_team_name_idx` should be dropped first:
-
-```sql
-DROP INDEX public.league_teams_season_id_team_name_idx;
-CREATE UNIQUE INDEX league_teams_season_id_team_name_idx ON public.league_teams(season_id, team_name);
-```
+**Settled by core: don't add a unique index.** Team names aren't unique, even within a season. Core's [sub requests spec](https://github.com/vesa-gg/core/blob/main/docs/specs/sub-requests.md#sending-a-request-shared) (approved, not built yet) finds the team from the requester instead of a typed name, and sends admins to the website when a name matches more than one team.
 
 ---
 
-### 3. Current Division on a Team
+### 2. Current Division on a Team
 
-**Problem:** `league_teams` has no `division` column. The only way to know a team's current division is to find their most recent `league_lobbies` row, which is inference rather than a first-class fact. Staff can't answer "what division is Team X in?" without a join through lobby history.
-
-**Fix:** Add a nullable `division text` column to `league_teams`. Staff update it when teams are placed after placements, and again if a team is promoted, relegated, or playing in two divisions simultaneously.
-
-```sql
-ALTER TABLE public.league_teams ADD COLUMN division text;
-```
-
-No Nhost migration file needed beyond the SQL — just add the column and track it in the Hasura metadata as a standard field.
+**Settled by core: don't add a `division` column to `league_teams`.** A team's division comes from its lobby in the last published lobby board round it was in. See the [sub requests spec](https://github.com/vesa-gg/core/blob/main/docs/specs/sub-requests.md#sending-a-request-shared) (approved, not built yet).
 
 ---
 
-### 4. Approval Audit Trail on Sub Requests and Roster Changes
+### 3. Approval Audit Trail on Sub Requests and Roster Changes
 
-**Problem:** `league_sub_requests` and `league_roster_changes` have a `status` field but no record of who approved or rejected the request, or when.
-
-**Fix:** Add `reviewed_by_id uuid REFERENCES public.players(id)` and `reviewed_at timestamptz` to both tables. When staff approve or reject, write their player ID and the current timestamp.
-
-```sql
-ALTER TABLE public.league_sub_requests
-  ADD COLUMN reviewed_by_id uuid REFERENCES public.players(id) ON UPDATE RESTRICT ON DELETE SET NULL,
-  ADD COLUMN reviewed_at    timestamptz;
-
-ALTER TABLE public.league_roster_changes
-  ADD COLUMN reviewed_by_id uuid REFERENCES public.players(id) ON UPDATE RESTRICT ON DELETE SET NULL,
-  ADD COLUMN reviewed_at    timestamptz;
-```
+**Covered by core.** The [sub requests](https://github.com/vesa-gg/core/blob/main/docs/specs/sub-requests.md#deciding-requests-shared) and [roster changes](https://github.com/vesa-gg/core/blob/main/docs/specs/roster-changes.md#rollout-and-testing) specs (approved, not built yet) define what a decision records and the migrations that add it.
 
 ---
 
-### 5. Scoring Layer
+### 4. Scoring Layer
+
+> **Table design undecided.** The SQL below builds on `league_lobbies`, which nothing fills in. Whoever builds this first has to choose between filling the old lobby tables from the lobby board and core's planned season schedule, or replacing them with new game tables. That choice belongs in a core brief for league game data.
 
 **Problem:** There is no way to record match results. `league_lobbies` has an `overstat_id` but nothing is stored locally. Without stored results, there are no per-week point totals, no standings table, and no basis for manual adjustments.
 
@@ -103,7 +75,7 @@ Weekly totals and season standings are derived by aggregating `points` over `lea
 
 ---
 
-### 6. Manual Point Adjustments
+### 5. Manual Point Adjustments
 
 **Problem:** Staff need to apply point deductions (or additions) for infractions — e.g. a team fielded an ineligible player, a team forfeited without notice, a team violated a conduct rule. These should be auditable and must not corrupt the raw match data in `league_game_results`.
 
@@ -128,7 +100,9 @@ A team's true point total for a week = `SUM(game_results.points)` + `SUM(adjustm
 
 ---
 
-### 7. Forfeit and No-Show Tracking
+### 6. Forfeit and No-Show Tracking
+
+> **Table design undecided.** The SQL below builds on `league_team_lobbies`, which nothing fills in. Whoever builds this first has to choose between filling the old lobby tables from the lobby board and core's planned season schedule, or replacing them with new game tables. That choice belongs in a core brief for league game data.
 
 **Problem:** There is no way to record that a team didn't play a given week (bye, no-show, forfeit). This matters because a team that forfeits still needs a lobby row for that week so the absence is recorded, but they should receive 0 points rather than be omitted from standings.
 
@@ -144,32 +118,24 @@ When computing standings, a row with `status != 'played'` contributes 0 game poi
 
 ---
 
-### 8. Lobby Scheduling (Time of Day)
+### 7. Lobby Scheduling (Time of Day)
 
-**Problem:** `league_lobbies.lobby_date` stores the date but not the time. Staff cannot communicate a scheduled start time through the database.
-
-**Fix:**
-
-```sql
-ALTER TABLE public.league_lobbies ADD COLUMN lobby_time timetz;
-```
-
-`NULL` means the time is not yet set. Staff fill it in when scheduling is confirmed.
+**Covered by core, don't add a time column to `league_lobbies`.** Start times will live in the season's week schedule, one per division for each match day. See core's [season schedule and settings spec](https://github.com/vesa-gg/core/blob/main/docs/specs/season-schedule-and-settings.md#week-schedule) (approved, not built yet), and [core ADR 0007](https://github.com/vesa-gg/core/blob/main/docs/adr/0007-seasons-have-an-end-date-a-week-schedule-and-rule-settings.md) for why they aren't on lobbies.
 
 ---
 
 ## Summary — Migration Order
 
-These can be done independently but the scoring layer (items 3 and 4) should be built together since point adjustments are only meaningful once raw game points exist.
+The scoring layer (items 4 and 5) should be built together since point adjustments are only meaningful once raw game points exist.
 
-| Priority | Item | Complexity |
+| Item | What | Complexity |
 |----------|------|------------|
-| 1 | Unique team names within a season | Trivial — blocked on Sheets retirement |
-| 2 | Division column on `league_teams` | Trivial — one ALTER |
-| 3 | Approval audit trail on sub/roster tables | Low — two ALTERs |
-| 4 | `league_games` + `league_game_results` | Medium — new tables, bot commands to enter results |
+| 1 | Unique team names within a season | None — core keeps names non-unique |
+| 2 | A team's division | None here — comes from core's lobby board |
+| 3 | Approval audit trail on sub/roster tables | None here — covered by core's specs |
+| 4 | `league_games` + `league_game_results` | Medium — table design undecided, plus a way to enter results |
 | 5 | `league_point_adjustments` | Low once scoring exists — new table, one staff command |
-| 6 | Forfeit/no-show status on `league_team_lobbies` | Low — one ALTER |
-| 7 | Lobby time column | Trivial — one ALTER |
+| 6 | Forfeit/no-show status on `league_team_lobbies` | Depends on item 4 — needs a record of who was due to play each match day |
+| 7 | Match start times | None here — covered by core's season schedule |
 
-Items 1–2 and 5–6 are schema-only changes with no new bot commands required — they only need the column added and a website UI (or manual SQL) to populate them. Items 3–4 require new Discord commands so staff can enter results without database access.
+Items 4 and 6 both need a record of each match day's lobbies first, so settle that design before building either. Items 4–6 also need a way for staff to enter data without database access.
