@@ -87,6 +87,28 @@ Fill out the required fields: reason, prio id 1. The id can be found in the resp
 
 Optionally add prio id 2 and prio id 3
 
+## /scrim-ban
+Ban up to three players from signing up for scrims, or being subbed in, until the end date
+
+This also removes any team a banned player is already on from active scrims during the ban. The reply lists the teams that were removed, and any you need to remove by hand
+
+Fill out the required fields: user1, enddate, reason. The ban lasts through the whole end date, Eastern time
+
+Start date defaults to when you run the command, but can be specified with the startdate option
+
+Optionally add user2 and user3
+
+The reply includes a ban id for each player. You need it to remove the ban with /expunge-ban
+
+## /expunge-ban
+Expunge up to three bans. This deletes specific ban entries, so a player with more than one ban is still banned by the others
+
+It does not put back any teams that /scrim-ban removed, they have to sign up again
+
+Fill out the required field: ban-id1. The id can be found in the response to the /scrim-ban command
+
+Optionally add ban-id2 and ban-id3
+
 ## /grant-permission
 Lets everyone with a role use one permission's commands. You need `manage_permissions`, and you can only grant permissions you have yourself
 
