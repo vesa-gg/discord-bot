@@ -1,6 +1,6 @@
 # ADR-0011: Mirror League Repository — Sheets as Primary, Nhost as Shadow
 
-**Status:** Accepted — temporary; to be superseded when the bot release that makes Nhost primary ships (see the note below)  
+**Status:** Superseded by [ADR-0012](0012-nhost-first-league-requests.md)  
 **Date:** 2026-05-24
 
 > **Planned to be superseded (as of core 0.10.2).** This still describes which side is primary in the bot today. [Core ADR 0009](https://github.com/vesa-gg/core/blob/main/docs/adr/0009-sub-and-roster-change-requests-are-checked-in-core-and-saved-to-nhost-first.md) makes Nhost primary for sub requests and roster changes and keeps the sheet as a backup, so the cutover sequence below no longer applies:

@@ -52,12 +52,13 @@ src/
   config.ts       # Reads config.json (dev) or env vars (prod)
 
 test/
-  services/       # DiscordService tests (service + DB tests live in core)
+  services/       # DiscordService, AlertService and league wiring tests (service + DB tests live in core)
   commands/       # Jest unit tests for commands
   mocks/          # Mock classes (magickal-mock, command mocks)
 
 docs/
-  adr/            # Architecture Decision Records (ADR-0001 through ADR-0011)
+  adr/            # Architecture Decision Records (ADR-0001 through ADR-0012)
+  features/       # Feature briefs
   league-staff-db-roadmap.md          # Ideas for staff management via Nhost (the work belongs in core)
   league-tables-migration.md          # Historical: how the league tables were first added by hand
 
@@ -228,6 +229,8 @@ Compound expressions:
 - `alertService.warn(message)` — logs to console and posts to the alert channel.
 - `alertService.error(message)` — logs to console, pings a configured user, and posts to the alert channel.
 
+Both cut the Discord message to 2,000 characters. The console gets all of it.
+
 Inject into every service that can encounter unexpected errors. The top-level `execute()` on `Command` also calls `alertService.error()` for any unhandled exception. If the alert channel is not configured, it silently no-ops.
 
 ---
@@ -285,7 +288,7 @@ Schema, Hasura metadata and permission changes live only in core's `nhost/` (mig
 - **Overstat**: Third-party Apex stats platform. Players link their Overstat profile to get stats tracked.
 - **MMR**: Player skill rating used to seed scrim lobbies (`/get-signups`). It isn't in the database tables: core's `MmrService` reads it from a file in Nhost storage (or from APM if `FETCH_MMR_FROM_APM` is set), matches players by Overstat ID, and caches it for 12 hours.
 - **ELO**: A separate rating, stored on the `players` table.
-- **League**: A structured league season, separate from scrims. Teams sign up on the website. The bot's sub requests and roster changes still use Google Sheets as primary, with Nhost as a shadow (ADR-0011). Core ADR 0009 plans to make Nhost primary and keep the sheet as a backup.
+- **League**: A structured league season, separate from scrims. Teams sign up on the website. The bot's sub requests and roster changes save to Nhost first, then to Google Sheets as a backup (ADR-0012).
 
 ---
 
@@ -319,4 +322,5 @@ The `docs/adr/` directory contains detailed write-ups of the key design decision
 | ADR-0008 | `AlertService` routes operational errors to a Discord channel |
 | ADR-0009 | Commands deployed to separate scrim and league guilds via three command arrays |
 | ADR-0010 | Custom GraphQL query builder |
-| ADR-0011 | Mirror league repository — Sheets primary, Nhost shadow, shadow failures hidden from users but sent to the alert channel (core ADR 0009 plans to replace this) |
+| ADR-0011 | Mirror league repository — Sheets primary, Nhost shadow (superseded by ADR-0012) |
+| ADR-0012 | League requests save to Nhost first, with the sheet as a backup; sheet failures are hidden from users but sent to the alert channel |

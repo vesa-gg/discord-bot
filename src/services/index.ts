@@ -63,9 +63,11 @@ const sheetsClient = new GoogleSheetsClient(
 );
 const leagueSheetRepository = new LeagueSheetRepository(nhostDb, sheetsClient);
 const leagueDbRepository = new LeagueDbRepository(nhostDb, overstatService);
+// Nhost first, the sheet as a backup (ADR-0012). The order matters: a request
+// the first one refuses never reaches the second.
 const mirrorLeagueRepository = new MirrorLeagueRepository(
-  leagueSheetRepository,
   leagueDbRepository,
+  leagueSheetRepository,
   alertService,
 );
 export const leagueService = new LeagueService(

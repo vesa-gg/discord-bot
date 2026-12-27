@@ -2,6 +2,10 @@ import { Client } from "discord.js";
 import { AlertSink, StaticValueService } from "@vesa-gg/core";
 import { appConfig } from "../config";
 
+// Discord refuses anything longer.
+const MAX_MESSAGE_LENGTH = 2000;
+const CUT_NOTICE = "\n(cut short, see the logs for the rest)";
+
 export class AlertService implements AlertSink {
   constructor(
     private client: Client,
@@ -33,6 +37,10 @@ export class AlertService implements AlertSink {
     if (!channel || !channel.isTextBased()) {
       return;
     }
-    await channel.send(message);
+    await channel.send(
+      message.length > MAX_MESSAGE_LENGTH
+        ? message.slice(0, MAX_MESSAGE_LENGTH - CUT_NOTICE.length) + CUT_NOTICE
+        : message,
+    );
   }
 }

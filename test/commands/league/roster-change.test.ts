@@ -112,6 +112,19 @@ describe("Roster change", () => {
     );
   });
 
+  it("Should leave out the sheet row when core returns none", async () => {
+    rosterChangeSpy.mockResolvedValueOnce({
+      ...resultWith(overstats.player1, overstats.player2, null),
+      sheetUrl: null,
+      tabName: null,
+    });
+    await command.run(interaction);
+    expect(interaction.followUp).toHaveBeenCalledTimes(1);
+    expect(interaction.followUp).toHaveBeenCalledWith(
+      `Roster change requested for __Dude Cube__ (Division4)\nRemoving <@player1id> [Overstat](<${overstats.player1}>)\nAdding <@player2id> [Overstat](<${overstats.player2}>)\n<@&sub-approval-role-id>`,
+    );
+  });
+
   it("Should pass a player-out link when one is given", async () => {
     stringInputs[inputNames.playerOutInputNames.overstatLink] =
       overstats.player1;
@@ -178,10 +191,10 @@ describe("Roster change", () => {
       );
     });
 
-    it("Should report a failed sheet write privately", async () => {
-      rosterChangeSpy.mockRejectedValueOnce(new Error("Sheets Failure"));
+    it("Should report a failed save privately", async () => {
+      rosterChangeSpy.mockRejectedValueOnce(new Error("Nhost failure"));
       await command.run(interaction);
-      expectPrivateReply("Roster change not made. Error: Sheets Failure");
+      expectPrivateReply("Roster change not made. Error: Nhost failure");
     });
   });
 });
