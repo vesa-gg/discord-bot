@@ -33,7 +33,7 @@ The `get` method uses a `FieldSelection[] → ExtractReturnType<K>` type pattern
 
 ## Consequences
 
-- Swapping the database backend means writing a new `DB` subclass and changing one import in `src/db/nhost.db.ts` — no service or command code changes.
+- Swapping the database backend means writing a new `DB` subclass in core and constructing it instead of `NhostDb` wherever a client wires up core's services (in this repo, `src/services/index.ts`). No service or command code changes.
 - Tests use `DbMock` directly and control responses via public properties (`mockDb.postResponse = [...]`), with no SDK mocking required.
 - The `FieldSelection`/`ExtractReturnType` type system provides accurate return types for `get` queries without a code generation step, but it is a non-trivial custom type that requires understanding to extend.
 - Specialized mutations (`replaceTeammate`, `changeTeamName`) are abstract rather than built on generic `update` because they are hand-written GraphQL mutations sent through `customQuery` (see ADR-0010). `replaceTeammate` updates across three player slots, and both it and `changeTeamName` check in the `where` clause that the user is on the team, or signed it up. (`replaceTeammateNoAuth` skips that check.)

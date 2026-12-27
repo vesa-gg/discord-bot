@@ -9,6 +9,8 @@ This bot has commands for admins and members
 
 * [Members](/usage/members.md)
 * [Admins](/usage/admins.md)
+* [League members](/usage/league/members.md)
+* [League signup how-to](/usage/league/league-signup-how-to.md)
 
 ## Contributing
 
@@ -101,41 +103,74 @@ You need a local copy of the database so testing doesn't touch prod. **The local
 > This repo's `nhost/` directory is **deprecated**. Don't run it or edit it: its schema is out of date (for example, it has no `role_permissions` table, so every admin command fails against it). It will be deleted. `npm run nhost` here now just tells you to use core.
 
 1. Install the [Nhost CLI](https://github.com/nhost/nhost/tree/main/cli) (something like `sudo curl -L https://raw.githubusercontent.com/nhost/nhost/main/cli/get.sh | bash`) and Docker.
-2. Clone core next to this repo and start the backend from there:
+2. Clone core next to this repo:
    ```sh
    git clone https://github.com/vesa-gg/core.git
    cd core
    npm install
-   npm run nhost   # nhost up --apply-seeds
    ```
-   Open the dashboard link it prints to check it's running.
-3. Core's seeds include a sample league season, some static values, and the VESA `Scrim admin` role with every permission. Your test server's roles and channels aren't seeded: add them in the local Hasura console (see the checklist below).
+3. Create a `.secrets` file in core's root. It's gitignored, so a fresh clone doesn't have one, and Nhost won't start without it. These are local-only values:
+   ```
+   HASURA_GRAPHQL_ADMIN_SECRET = 'nhost-admin-secret'
+   HASURA_GRAPHQL_JWT_SECRET = 'any-random-string-of-at-least-32-characters'
+   NHOST_WEBHOOK_SECRET = 'nhost-webhook-secret'
+   GRAFANA_ADMIN_PASSWORD = 'grafana-admin-password'
+   DISCORD_CLIENT_ID = 'placeholder'
+   DISCORD_CLIENT_SECRET = 'placeholder'
+   ```
+   `HASURA_GRAPHQL_ADMIN_SECRET` must match `dev.nhost.adminSecret` in the bot's config.json. The Discord values are only for signing in to the website, so the bot works with placeholders.
+4. Start it with `npm run nhost` (in core). Open the dashboard link it prints to check it's running.
 
 The bot always runs against the core version pinned in `package.json`. Run core's `main` (or that tag) locally, so the local schema matches the code the bot uses.
 
-**Local nhost DNS setup (required once per machine)**
+**Point the bot at local Nhost (required once per machine)**
 
-nhost-js generates URLs like `https://local.graphql.nhost.run` for `subdomain: "local"`, but the actual local services run at `*.local.nhost.run` (e.g. `local.graphql.local.nhost.run`). The browser resolves these via DNS-over-HTTPS, but Node.js uses the system DNS resolver which won't have these records.
-
-Two one-time setup steps are required:
-
-1. Add the nhost domains to `/etc/hosts`:
-```sh
-sudo sh -c 'echo "127.0.0.1 local.graphql.local.nhost.run local.auth.local.nhost.run local.storage.local.nhost.run" >> /etc/hosts'
-```
-
-2. Add these env vars to your shell profile (`~/.zshrc` or `~/.bash_profile`):
+For `subdomain: "local"`, the Nhost SDK core uses builds URLs like `https://local.graphql.nhost.run`, but the CLI serves them at `https://local.graphql.local.nhost.run`. Override them in your shell profile (`~/.zshrc` or `~/.bash_profile`), then reload it (`source ~/.zshrc`) and restart the bot:
 ```sh
 export NHOST_GRAPHQL_URL=https://local.graphql.local.nhost.run/v1
 export NHOST_AUTH_URL=https://local.auth.local.nhost.run/v1
 export NHOST_STORAGE_URL=https://local.storage.local.nhost.run/v1
 ```
+The SDK only reads these when the subdomain is `local`, so they don't affect production.
 
-Then reload your shell (`source ~/.zshrc`) and restart nhost.
+Those hostnames publicly resolve to 127.0.0.1, but some routers and DNS servers block names that point at your own machine. If the bot can't find the host, add them to `/etc/hosts`:
+```sh
+sudo sh -c 'echo "127.0.0.1 local.graphql.local.nhost.run local.auth.local.nhost.run local.storage.local.nhost.run" >> /etc/hosts'
+```
+
+**Add your test server's data**
+
+Core's seeds use TheHeuman's test server. For your own, add these in the local Hasura console:
+
+* **Permissions** (needed for every admin command). In the SQL tab, give your test admin role every permission:
+  ```sql
+  INSERT INTO role_permissions (discord_role_id, role_name, permission)
+  SELECT 'YOUR_ROLE_ID', 'Test admin', name FROM permissions;
+  ```
+* **`static_key_value` rows** (`name`, `value`), depending on what you're testing:
+
+  | Name | Needed for | Seeded? |
+  |---|---|---|
+  | `signups_instruction_text` | `/create-scrim`, regular scrims | Yes |
+  | `tournament_signups_instruction_text`, `league_signups_instruction_text` | `/create-scrim` for those types, which fails without it | No |
+  | `scrim_pass_role_id` | Scrim pass prio in `/get-signups` and `/current-position` | No |
+  | `scrim_scores_channel_id` | The scores post after `/compute-scrim` | No |
+  | `sub_approval_role_id` | The role pinged by `/sub-request` and `/roster-change` | Yes, with TheHeuman's test role |
+  | `alert_channel_id`, `alert_ping_user_id` | Alerts in Discord. Without them, alerts only go to the console | No |
+  | `require_overstat_for_signup` | Set to `false` to sign up players without Overstat | No (defaults to `true`) |
+
+**Things that catch people out locally**
+
+* **`/sub-request` and `/roster-change` need a season whose signups are open.** Otherwise they fail with "No season found with active signups". Placement day subs don't, since they're only posted in Discord. The seeded test season, `S15 (local test)`, closes signups 10 days after it's first seeded, and seeding again doesn't move the dates: change its `signup_end_date` in the console.
+* **Google Sheets has no local version.** The seeded seasons point at a real spreadsheet, so those two commands write to it, and your service account needs access.
+* **`/compute-scrim` uploads to the real VESA Hugging Face dataset** if `dev.huggingFaceToken` is a real token. Leave the placeholder in: the upload fails with an alert, but the scrim is still computed.
+* **MMR columns in `/get-signups` are empty** because the MMR file isn't in local storage. Start the bot with `FETCH_MMR_FROM_APM=1` to fetch it from the APM website instead. The result is cached in `mmr-cache.json` for 12 hours.
+
+**Set up a test bot**
 
 You'll also need to either create a new discord bot, or ask me (TheHeuman) for my test bot credentials and then input those in the dev section of the config file
 
-Before merge to main, test your new or updated commands on a private discord server, update your config.json file dev property with that servers discord info and insert necessary data into your local nhost from core (`role_permissions` rows granting your test admin role the permissions your commands need, and a `signup_channel` row in `static_key_value`).
+Before merge to main, test your new or updated commands on a private discord server. Put that server's discord info in the dev section of your config.json, and add its data to your local database (see above).
 
 Deploy commands to your private server by first building `npm run build` and the deploying the commands `npm run deploy-commands`
 

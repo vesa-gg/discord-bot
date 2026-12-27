@@ -131,6 +131,31 @@ describe("Get current position", () => {
     );
   });
 
+  it("Should word positive and negative prio counts separately", async () => {
+    const otherTeam = (amount: number): ScrimSignup =>
+      ({
+        players: [],
+        signupPlayer: { discordId: "" } as Player,
+        prio: { amount, reasons: "" },
+      }) as unknown as ScrimSignup;
+    const userTeam = {
+      teamName: "as player",
+      signupPlayer: { discordId: "" } as Player,
+      players: [{ discordId: "theheuman-id" } as Player],
+    } as unknown as ScrimSignup;
+
+    getSignupsSpy.mockResolvedValueOnce({
+      mainList: [otherTeam(1), otherTeam(1), userTeam],
+      waitList: [otherTeam(-1)],
+    });
+    await command.run(basicInteraction);
+    expect(editReplySpy).toHaveBeenCalledWith(
+      `__as player__ at position: 3. Prio: 0. \n` +
+        `There are 2 teams in this scrim with positive prio\n` +
+        `There is 1 team in this scrim with negative prio`,
+    );
+  });
+
   it("Should get position in with no teams on positive or negative prio", async () => {
     const teamWithPlayer: ScrimSignup = {
       teamName: "as player",

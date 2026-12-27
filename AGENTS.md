@@ -277,7 +277,7 @@ Schema, Hasura metadata and permission changes live only in core's `nhost/` (mig
 
 - **Scrim**: A practice match session. Tied to a Discord channel. Can be `active` or closed. Has a `scrimType` (regular, tournament, league).
 - **Signup**: A team signing up for a scrim. Always 3 players + a signup player (who may also be one of the 3). Team name max 25 chars.
-- **Prio (Priority)**: An amount applied to a player for a date range, with a reason. Positive moves their team up the signup order, negative (low prio) moves it down.
+- **Prio (Priority)**: An amount applied to a player for a date range, with a reason. In regular scrims, positive moves their team up the signup order and negative (low prio) moves it down. League scrims ignore positive prio and rank teams by league roster instead, but low prio still applies. Tournaments ignore prio entirely.
 - **Ban**: Prevents a player from signing up for scrims during a date range.
 - **Overstat**: Third-party Apex stats platform. Players link their Overstat profile to get stats tracked.
 - **MMR/ELO**: Player skill rating stored on the `players` table.

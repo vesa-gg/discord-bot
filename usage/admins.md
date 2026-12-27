@@ -29,7 +29,14 @@ Get the signups for a scrim, only sends the list to the user calling the command
 ![Get signups](/usage/assets/admins/get-signups.png)
 ![Get signups success](/usage/assets/admins/get-signups-success.png)
 
-In addition to replying with all the teams it also returns a csv, you can download this csv and then import it into a google sheet by using `file -> import -> select your downloaded file -> and then choosing "append to current sheet" for import location`
+In addition to replying with all the teams it also returns csv files:
+
+* `signups.csv`: every team in prio order, with the wait list at the end
+* `signups-mmr.csv`: the main list split into lobbies by average team MMR, strongest first. Teams with a player missing MMR are at the top, marked UNKNOWN, so you can place them by hand. Only included when there are at least two full lobbies
+
+MMR is saved for up to 12 hours. Set the optional refresh-mmr field to true to fetch it again
+
+You can download a csv and then import it into a google sheet by using `file -> import -> select your downloaded file -> and then choosing "append to current sheet" for import location`
 
 ![Google sheet import](/usage/assets/admins/get-signups-google.png)
 
