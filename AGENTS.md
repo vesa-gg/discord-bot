@@ -19,7 +19,9 @@ Deploys automatically to Heroku from the `main` branch.
 
 These docs match the core version this repo pins, but not everything in them is built. `business-rules.md` describes what core does today. Many specs and ADRs are approved but not built yet (core's `README.md` marks which): follow them when building that feature, but don't treat them as current behavior.
 
-Some rules core can't enforce itself, because they need Discord, so the bot has to. For example, core ADR 0006: only players new to a team must be in the League Discord. The bot has nothing to check for this one: it no longer takes league signups (`/league-signup` links to the website), and `/roster-change` is only available in the League Discord, so its players are picked from there. If the bot needs a rule to change, change the doc in core first.
+Some rules core can't enforce itself, because they need Discord, so the bot has to. For example, core ADR 0006: only players new to a team must be in the League Discord. The bot no longer takes league signups, but `/roster-change` adds a player to a team, so the rule applies there. **Known gap:** the bot doesn't check it yet. Being a League Discord command isn't enough, because Discord's user inputs also accept the ID of someone outside the server, and `getUser()` returns them like anyone else. To check membership, use `interaction.options.getMember(name)`, which is null for someone who isn't in the server. (Core's docs up to at least v0.10.2 say the bot has nothing to check here; that's wrong.)
+
+If the bot needs a rule to change, change the doc in core first.
 
 If `node_modules/@vesa-gg/core/docs/` is missing, your install is older than the pin: run `npm ci`. Core ships its docs from v0.10.2 on.
 
