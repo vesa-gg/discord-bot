@@ -42,3 +42,8 @@ Can be used in a specific bot channel #link-overstat
 Fill out the required fields: overstat-link
 
 If you are an admin you can link a player other than yourself by filling out the optional user field
+
+## /get-overstat
+Shows the overstat link for your discord account. Only you can see the reply
+
+Looking up another player with the optional player field needs the `manage_player_links` permission

@@ -19,7 +19,7 @@ Deploys automatically to Heroku from the `main` branch.
 
 These docs match the core version this repo pins, but not everything in them is built. `business-rules.md` describes what core does today. Many specs and ADRs are approved but not built yet (core's `README.md` marks which): follow them when building that feature, but don't treat them as current behavior.
 
-Some rules core can't enforce itself, because they need Discord, so the bot has to. For example, core ADR 0006: only players new to a team must be in the League Discord. The bot no longer takes league signups, but `/roster-change` adds a player to a team, so the rule applies there. **Known gap:** the bot doesn't check it yet. Being a League Discord command isn't enough, because Discord's user inputs also accept the ID of someone outside the server, and `getUser()` returns them like anyone else. To check membership, use `interaction.options.getMember(name)`, which is null for someone who isn't in the server. (Core's docs up to at least v0.10.2 say the bot has nothing to check here; that's wrong.)
+Some rules core can't enforce itself, because they need Discord, so the bot has to. For example, core ADR 0006: only players new to a team must be in the League Discord. The bot no longer takes league signups, but `/roster-change` adds a player to a team, so the rule applies there. Core's approved [sub requests spec](https://github.com/vesa-gg/core/blob/main/docs/specs/sub-requests.md#hard-checks) (not built yet) requires the same of the incoming player in `/sub-request`. **Known gap:** the bot doesn't check either command yet. Being a League Discord command isn't enough, because Discord's user inputs also accept the ID of someone outside the server, and `getUser()` returns them like anyone else. To check membership, use `interaction.options.getMember(name)`, which is null for someone who isn't in the server. (Core's docs up to at least v0.10.2 say the bot has nothing to check here; that's wrong.)
 
 If the bot needs a rule to change, change the doc in core first.
 
@@ -59,7 +59,6 @@ test/
 docs/
   adr/            # Architecture Decision Records (ADR-0001 through ADR-0011)
   league-data-repository-refactor.md  # Completed refactor: decouple LeagueService from Sheets (partly out of date)
-  league-nhost-mirror-test-plan.md    # Local test plan for sub request and roster change writes (Sheets + Nhost)
   league-staff-db-roadmap.md          # Roadmap for full staff management via Nhost (partly out of date; core's specs win)
   league-tables-migration.md          # Historical: how the league tables were first added by hand
 
@@ -208,7 +207,7 @@ Compound expressions:
 
 **Escaping**: the query builder escapes string values. `customQuery` sends its string as is, so never interpolate raw user input into one; core escapes values with its internal `gqlString`, so a query that needs user input belongs in core.
 
-**Known limitation — DB class size**: The single `DB` class mixes generic CRUD, domain-specific helpers, serverless function wrappers, and file operations. A future refactor should break it into domain-scoped interfaces (`ScrimDb`, `PlayerDb`, `LeagueDb`). See ADR-0007 for the full write-up.
+**Known limitation — DB class size**: The single `DB` class mixes generic CRUD, domain-specific helpers, hand-written GraphQL mutations, and file operations. A future refactor should break it into domain-scoped interfaces (`ScrimDb`, `PlayerDb`, `LeagueDb`). See ADR-0007 for the full write-up.
 
 ### CustomInteraction
 
@@ -279,7 +278,7 @@ Schema, Hasura metadata and permission changes live only in core's `nhost/` (mig
 
 - **Scrim**: A practice match session. Tied to a Discord channel. Can be `active` or closed. Has a `scrimType` (regular, tournament, league).
 - **Signup**: A team signing up for a scrim. Always 3 players + a signup player (who may also be one of the 3). Team name max 25 chars.
-- **Prio (Priority)**: A penalty applied to a player for a date range with an amount and reason. Affects signup order.
+- **Prio (Priority)**: An amount applied to a player for a date range, with a reason. Positive moves their team up the signup order, negative (low prio) moves it down.
 - **Ban**: Prevents a player from signing up for scrims during a date range.
 - **Overstat**: Third-party Apex stats platform. Players link their Overstat profile to get stats tracked.
 - **MMR/ELO**: Player skill rating stored on the `players` table.

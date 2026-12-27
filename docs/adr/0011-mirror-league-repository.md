@@ -3,7 +3,12 @@
 **Status:** Accepted — temporary; intended to be replaced once Nhost data is validated  
 **Date:** 2026-05-24
 
-> **Planned to be superseded (as of core 0.10.2).** This still describes which side is primary in the bot today. [Core ADR 0009](https://github.com/vesa-gg/core/blob/main/docs/adr/0009-sub-and-roster-change-requests-are-checked-in-core-and-saved-to-nhost-first.md) makes Nhost primary for sub requests and roster changes and keeps the sheet as a backup, so step 3 of the cutover below (removing Sheets) no longer applies. The bot release that makes the switch adds an ADR here superseding this one.
+> **Planned to be superseded (as of core 0.10.2).** This still describes which side is primary in the bot today. [Core ADR 0009](https://github.com/vesa-gg/core/blob/main/docs/adr/0009-sub-and-roster-change-requests-are-checked-in-core-and-saved-to-nhost-first.md) makes Nhost primary for sub requests and roster changes and keeps the sheet as a backup, so the cutover sequence below no longer applies:
+>
+> - **Step 2 (the swap)** isn't tied to "next season". It's [its own bot release](https://github.com/vesa-gg/core/blob/main/docs/specs/sub-requests.md#bot-release-nhost-first-shared), which must be live before core's roster changes migration. Core plans for roster changes to be live before Season 16 starts (January 4, 2027).
+> - **Step 3 (removing Sheets)** is dropped.
+>
+> The swap is still a small change in `services/index.ts`, but it has side effects: league scrim prio reads rosters from Nhost instead of the roster sheet, and sub and roster change messages lose their sheet row number and link. If Nhost refuses a request, the command fails and nothing reaches the sheet. The release that makes the swap adds an ADR here superseding this one.
 >
 > **Since core 0.8.0,** the writes run one after the other, not concurrently: primary first, then the shadow only if the primary succeeded. Total latency is the sum of both.
 

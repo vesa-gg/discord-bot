@@ -40,12 +40,14 @@ The config file should contain:
       "subdomain": "local",
       "region": "local"
     },
+    "huggingFaceToken": "HUGGING_FACE_TOKEN",
     "websiteUrl": "https://dev.vesa.gg"
   },
   "prod": {
     "lobbySize": 20,
     "discord": {
       "token": "DISCORD_BOT_TOKEN",
+      "clientId": "DISCORD_CLIENT_ID",
       "guildId": {
         "scrim": "DISCORD_GUILD_ID_SCRIMS",
         "league": "DISCORD_GUILD_ID_LEAGUE"
@@ -56,6 +58,7 @@ The config file should contain:
       "subdomain": "NHOST_SUBDOMAIN",
       "region": "NHOST_REGION"
     },
+    "huggingFaceToken": "HUGGING_FACE_TOKEN",
     "websiteUrl": "https://vesa.gg"
   }
 }

@@ -80,9 +80,6 @@ Expunge up to three prio entries. This deletes a specific entry, it does not rem
 
 Please use the usual low prio channel
 
-![Expunge prio](/usage/assets/admins/expunge-prio.png)
-![Expunge prio success](/usage/assets/admins/expunge-prio-success.png)
-
 Fill out the required fields: reason, prio id 1. The id can be found in the response to the command where prio was added
 
 Optionally add prio id 2 and prio id 3
@@ -133,6 +130,13 @@ Fill out the required fields: role, permission
 
 ## /list-permissions
 Shows every role that grants permissions and what each one grants, grouped into scrim server and league server roles. Roles the bot can't find in either server are listed separately with their ID so they can be revoked. Needs `manage_permissions`
+
+## /role-assign
+Gives one role to a list of users in the league server. Needs `league_admin`
+
+Fill out the required fields: role, user-ids. Separate the user IDs with spaces or commas
+
+It refuses roles that grant bot permissions or Discord's Administrator permission, assign those by hand. The reply says how many users got the role, and lists any that failed with the reason
 
 ## /get-user
 Tries to find the user linked to the overstat link provided

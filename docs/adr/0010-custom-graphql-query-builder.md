@@ -3,6 +3,8 @@
 **Status:** Accepted — migration to a library remains an open option  
 **Date:** 2026-05-14
 
+> **The DB layer now lives in [core](https://github.com/vesa-gg/core).** The `src/db/` paths below are in that repo, not this one.
+
 ## Context
 
 Nhost exposes data via a GraphQL API. The bot needs to query and mutate that data from TypeScript. Several approaches exist:

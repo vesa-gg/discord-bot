@@ -1,6 +1,6 @@
 # League Staff DB Roadmap
 
-> **Partly out of date (as of core 0.10.2).** Where this differs from [core's specs](https://github.com/vesa-gg/core/blob/main/docs/README.md), core wins. Team names stay non-unique (item 1), a team's division comes from the lobby board (item 2), and the [sub request](https://github.com/vesa-gg/core/blob/main/docs/specs/sub-requests.md) and [roster change](https://github.com/vesa-gg/core/blob/main/docs/specs/roster-changes.md) specs define how decisions are recorded (item 3). Schema changes go through core's migrations, not hand-run SQL.
+> **Partly out of date (as of core 0.10.2).** Where this differs from [core's specs](https://github.com/vesa-gg/core/blob/main/docs/README.md), core wins. Team names stay non-unique (item 1), a team's division comes from the lobby board (item 2), and the [sub request](https://github.com/vesa-gg/core/blob/main/docs/specs/sub-requests.md) and [roster change](https://github.com/vesa-gg/core/blob/main/docs/specs/roster-changes.md) specs define how decisions are recorded (item 3). Match start times come from the season schedule (item 7). Schema changes go through core's migrations, not hand-run SQL.
 
 What the current schema supports, what it doesn't, and what needs to be built for staff to manage the league entirely through the database (and a future website) without relying on Google Sheets.
 
@@ -148,15 +148,7 @@ When computing standings, a row with `status != 'played'` contributes 0 game poi
 
 ### 7. Lobby Scheduling (Time of Day)
 
-**Problem:** `league_lobbies.lobby_date` stores the date but not the time. Staff cannot communicate a scheduled start time through the database.
-
-**Fix:**
-
-```sql
-ALTER TABLE public.league_lobbies ADD COLUMN lobby_time timetz;
-```
-
-`NULL` means the time is not yet set. Staff fill it in when scheduling is confirmed.
+**Covered by core, don't add a time column to `league_lobbies`.** Start times will live in the season's week schedule, one per division for each match day. See core's [season schedule and settings spec](https://github.com/vesa-gg/core/blob/main/docs/specs/season-schedule-and-settings.md#week-schedule) (approved, not built yet), and [core ADR 0007](https://github.com/vesa-gg/core/blob/main/docs/adr/0007-seasons-have-an-end-date-a-week-schedule-and-rule-settings.md) for why they aren't on lobbies.
 
 ---
 
@@ -172,6 +164,6 @@ These can be done independently but the scoring layer (items 4 and 5) should be 
 | 4 | `league_games` + `league_game_results` | Medium — new tables, bot commands to enter results |
 | 5 | `league_point_adjustments` | Low once scoring exists — new table, one staff command |
 | 6 | Forfeit/no-show status on `league_team_lobbies` | Low — one ALTER |
-| 7 | Lobby time column | Trivial — one ALTER |
+| 7 | Match start times | None here — covered by core's season schedule |
 
-Items 1–3 and 6–7 are schema-only changes with no new bot commands required — they only need the column added and a website UI (or manual SQL) to populate them. Items 4–5 require new Discord commands so staff can enter results without database access.
+Items 1–3 and 6 are schema-only changes with no new bot commands required — they only need the column added and a website UI (or manual SQL) to populate them. Items 4–5 require new Discord commands so staff can enter results without database access.
