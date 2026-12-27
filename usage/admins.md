@@ -4,7 +4,7 @@ Commands only admins can use.
 The general flow:
 
 * Signup post is created with the /create-scrim command
-* When lobby sorting is to begin /get-signups is called to get all the teams (low prio teams are automatically moved to wait list)
+* When lobby sorting is to begin /get-signups is called to get all the teams (teams are sorted by prio, so low prio teams are last and the first to be wait listed if the lobbies don't fill evenly)
 * When scrim is completed /compute-scrim is ran to collate all stats for the players in the scrim, this can be ran multiple times if scrim has multiple lobbies
 * After all lobbies have been computed you can use /close-scrim to delete the signup post (this is a destructive command, you will not be able to compute after closing)
 
@@ -16,7 +16,7 @@ Creates a scrim, creates the associated signup post in the forum specified when 
 
 Please use #bot-handling in area-51 for now to run this command
 
-Fill out the required fields: Forum to post it in, datetime ( mm/dd hha. Ex: 1/26 8pm)
+Fill out the required fields: datetime ( mm/dd hha. Ex: 1/26 8pm), forum-channel (the forum to post it in), scrim-type (regular, tournament or league)
 
 The bot is programmed to take eastern time
 
@@ -113,13 +113,7 @@ Please use #bot-handling
 
 Fill out the required fields: role, permission
 
-Permissions:
-- `scrim_admin`: /create-scrim, bans and prio
-- `scrim_staff`: /compute-scrim, /close-scrim
-- `manage_signups`: /get-signups, and subbing, dropping or renaming another team
-- `manage_player_links`: /get-overstat and /link-overstat for other players, /get-user
-- `league_admin`: league admin commands like /role-assign. /role-assign refuses roles that grant any of these permissions or Discord's Administrator permission: assign staff roles by hand
-- `manage_permissions`: /grant-permission, /revoke-permission, /list-permissions
+The command lists every permission you can pick. For what each one allows, see [core's permissions list](https://github.com/vesa-gg/core/blob/main/docs/business-rules.md#who-can-do-what-permissions)
 
 ## /revoke-permission
 Stops a role from granting a permission. Same rules as /grant-permission, and the last role with `manage_permissions` can't lose it

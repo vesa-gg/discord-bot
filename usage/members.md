@@ -73,9 +73,9 @@ Links an overstat overview url to your discord account so we can gauge your skil
 
 Can be used in a specific bot channel #link-overstat
 
-Fill out the required fields: overstat-link
+Fill out the required field: overstat
 
-If you are an admin you can link a player other than yourself by filling out the optional user field
+If you are an admin you can link a player other than yourself by filling out the optional player field
 
 ## /get-overstat
 Shows the overstat link for your discord account. Only you can see the reply

@@ -1,8 +1,8 @@
 # League Staff DB Roadmap
 
-> **Partly out of date (as of core 0.10.2).** Where this differs from [core's specs](https://github.com/vesa-gg/core/blob/main/docs/README.md), core wins. Team names stay non-unique (item 1), a team's division comes from the lobby board (item 2), and the [sub request](https://github.com/vesa-gg/core/blob/main/docs/specs/sub-requests.md) and [roster change](https://github.com/vesa-gg/core/blob/main/docs/specs/roster-changes.md) specs define how decisions are recorded (item 3). Match start times come from the season schedule (item 7). Schema changes go through core's migrations, not hand-run SQL.
+> **Belongs in core.** The league schema and rules live in [core](https://github.com/vesa-gg/core), so any of this work happens there. [Core's docs](https://github.com/vesa-gg/core/blob/main/docs/README.md) win wherever this differs. The SQL below is a design sketch: make the change as a migration in core's `nhost/`, never by hand.
 
-What the current schema supports, what it doesn't, and what needs to be built for staff to manage the league entirely through the database (and a future website) without relying on Google Sheets.
+What staff would need to manage the league through the database and website. Google Sheets stays as a backup. Items 1, 2, 3 and 7 are settled by core's specs; items 4, 5 and 6 aren't covered there yet.
 
 ---
 
@@ -19,52 +19,19 @@ What the current schema supports, what it doesn't, and what needs to be built fo
 
 ### 1. Unique Team Names Within a Season
 
-**Problem:** `league_teams` has no uniqueness constraint on `(season_id, team_name)`. While Sheets is the primary repository this is intentional — Sheets allows duplicate team names and enforcing uniqueness in the shadow DB would cause the mirror to fail on legitimate Sheets signups. Once Sheets is retired, duplicate team names become a real problem: `getLeagueTeamIdByName` resolves a sub request or roster change to a team by name alone, and if two teams share a name the result is non-deterministic.
-
-**Fix:** Add a unique index once Sheets is no longer primary:
-
-```sql
-CREATE UNIQUE INDEX league_teams_season_id_team_name_idx ON public.league_teams(season_id, team_name);
-```
-
-The existing non-unique index `league_teams_season_id_team_name_idx` should be dropped first:
-
-```sql
-DROP INDEX public.league_teams_season_id_team_name_idx;
-CREATE UNIQUE INDEX league_teams_season_id_team_name_idx ON public.league_teams(season_id, team_name);
-```
+**Settled by core: don't add a unique index.** Team names aren't unique, even within a season. Core's [sub requests spec](https://github.com/vesa-gg/core/blob/main/docs/specs/sub-requests.md#sending-a-request-shared) (approved, not built yet) finds the team from the requester instead of a typed name, and sends admins to the website when a name matches more than one team.
 
 ---
 
 ### 2. Current Division on a Team
 
-**Problem:** `league_teams` has no `division` column. The only way to know a team's current division is to find their most recent `league_lobbies` row, which is inference rather than a first-class fact. Staff can't answer "what division is Team X in?" without a join through lobby history.
-
-**Fix:** Add a nullable `division text` column to `league_teams`. Staff update it when teams are placed after placements, and again if a team is promoted, relegated, or playing in two divisions simultaneously.
-
-```sql
-ALTER TABLE public.league_teams ADD COLUMN division text;
-```
-
-No Nhost migration file needed beyond the SQL — just add the column and track it in the Hasura metadata as a standard field.
+**Settled by core: don't add a `division` column to `league_teams`.** A team's division comes from its lobby in the last published lobby board round it was in. See the [sub requests spec](https://github.com/vesa-gg/core/blob/main/docs/specs/sub-requests.md#sending-a-request-shared) (approved, not built yet).
 
 ---
 
 ### 3. Approval Audit Trail on Sub Requests and Roster Changes
 
-**Problem:** `league_sub_requests` and `league_roster_changes` have a `status` field but no record of who approved or rejected the request, or when.
-
-**Fix:** Add `reviewed_by_id uuid REFERENCES public.players(id)` and `reviewed_at timestamptz` to both tables. When staff approve or reject, write their player ID and the current timestamp.
-
-```sql
-ALTER TABLE public.league_sub_requests
-  ADD COLUMN reviewed_by_id uuid REFERENCES public.players(id) ON UPDATE RESTRICT ON DELETE SET NULL,
-  ADD COLUMN reviewed_at    timestamptz;
-
-ALTER TABLE public.league_roster_changes
-  ADD COLUMN reviewed_by_id uuid REFERENCES public.players(id) ON UPDATE RESTRICT ON DELETE SET NULL,
-  ADD COLUMN reviewed_at    timestamptz;
-```
+**Covered by core.** The [sub requests](https://github.com/vesa-gg/core/blob/main/docs/specs/sub-requests.md#deciding-requests-shared) and [roster changes](https://github.com/vesa-gg/core/blob/main/docs/specs/roster-changes.md#rollout-and-testing) specs (approved, not built yet) define what a decision records and the migrations that add it.
 
 ---
 
@@ -158,12 +125,12 @@ These can be done independently but the scoring layer (items 4 and 5) should be 
 
 | Item | What | Complexity |
 |----------|------|------------|
-| 1 | Unique team names within a season | Trivial — blocked on Sheets retirement |
-| 2 | Division column on `league_teams` | Trivial — one ALTER |
-| 3 | Approval audit trail on sub/roster tables | Low — two ALTERs |
+| 1 | Unique team names within a season | None — core keeps names non-unique |
+| 2 | A team's division | None here — comes from core's lobby board |
+| 3 | Approval audit trail on sub/roster tables | None here — covered by core's specs |
 | 4 | `league_games` + `league_game_results` | Medium — new tables, bot commands to enter results |
 | 5 | `league_point_adjustments` | Low once scoring exists — new table, one staff command |
 | 6 | Forfeit/no-show status on `league_team_lobbies` | Low — one ALTER |
 | 7 | Match start times | None here — covered by core's season schedule |
 
-Items 1–3 and 6 are schema-only changes with no new bot commands required — they only need the column added and a website UI (or manual SQL) to populate them. Items 4–5 require new Discord commands so staff can enter results without database access.
+Item 6 only needs the column added in core and a website UI to fill it in. Items 4–5 also need a way for staff to enter results without database access.

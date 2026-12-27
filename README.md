@@ -20,7 +20,7 @@ Install dependencies
 npm install
 ```
 
-To run the tests, you'll need to add a config.json and a service-account-key.json file to the root directory. 
+To run the tests, you'll need to add a config.json file to the root directory. To use anything that touches Google Sheets (`/sub-request`, `/roster-change`, and prio in league scrims), you'll also need a service-account-key.json file there.
 
 The config file should contain:
 ```json
@@ -71,8 +71,9 @@ DISCORD_GUILD_ID is the server ID of the server the bot is running in
 
 > **Don't submit test signups on dev.vesa.gg or vesa.gg.** Both use production data, not your local database, so a team signed up there is real.
 
-The key file 
-You can create the template config files by running: (need to have jq installed)
+`service-account-key.json` is the Google service account key the bot uses for Google Sheets. It's only read the first time the bot uses Sheets.
+
+You can create templates of both files by running: (need to have jq installed)
 `
 npm run create-config
 `

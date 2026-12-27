@@ -49,7 +49,7 @@ There is no configuration of `deferReply()` where both the success path produces
 
 ## Decision
 
-Use `invisibleReply()` as the acknowledgment pattern for scrim signup commands.
+Use `invisibleReply()` as the default acknowledgment pattern for commands that do async work, such as `/signup`.
 
 The `invisibleReply()` pattern avoids the catch-22 entirely:
 
@@ -58,7 +58,9 @@ The `invisibleReply()` pattern avoids the catch-22 entirely:
 - **Users can retry easily.** The ephemeral reply stays visible to the user while they fix the issue and re-run the command.
 - **Command context can be added manually where it matters.** If it is important to display who ran a command (e.g. a successful signup), `<@userId>` can be included in the success message directly. This is more flexible than Discord's automatic display anyway.
 
-The `deferReply()` pattern remains in the league commands (`roster-change`, `sub-request`) where it was already established. Those commands have a different structure: pre-validation early exits fire before `deferReply()` using `invisibleReply()`, and `deferReply()` is only called once validation passes, making the success-path tradeoff acceptable there.
+The `deferReply()` pattern remains in the league commands (`roster-change`, `sub-request`) where it was already established. They call a public `deferReply()` as soon as they've read their inputs, and post the result with `followUp()`. If the request fails, `LeagueCommandHelper.REPLY_PRIVATELY` deletes the deferred reply and sends the reason as an ephemeral follow-up. That loses Discord's command context on errors (see the table above), which is acceptable there.
+
+`/dropout`, `/change-team-name` and `/sub-player` don't follow this pattern either. They acknowledge with a public `reply()` and edit it with the result, so everyone in the channel sees both successes and errors.
 
 `league-signup` also used `deferReply()` until December 2026. It now only replies with a link to the website's signup page, so it has no async work to acknowledge.
 

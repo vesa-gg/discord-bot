@@ -58,8 +58,7 @@ test/
 
 docs/
   adr/            # Architecture Decision Records (ADR-0001 through ADR-0011)
-  league-data-repository-refactor.md  # Completed refactor: decouple LeagueService from Sheets (partly out of date)
-  league-staff-db-roadmap.md          # Roadmap for full staff management via Nhost (partly out of date; core's specs win)
+  league-staff-db-roadmap.md          # Ideas for staff management via Nhost (the work belongs in core)
   league-tables-migration.md          # Historical: how the league tables were first added by hand
 
 nhost/            # DEPRECATED: stale copy of the Nhost project. Don't run it or edit it; the real one is core's nhost/. Will be deleted.
@@ -165,7 +164,7 @@ When adding a command, choose the correct group. Commands that span both communi
 
 ### Interaction Acknowledgment
 
-Default to `invisibleReply()` for async commands (see ADR-0001). The `deferReply()` pattern is reserved for the existing league commands (`roster-change`, `sub-request`) where pre-validation early exits use `invisibleReply()` before `deferReply()` is called.
+Default to `invisibleReply()` for async commands (see ADR-0001). The `deferReply()` pattern is reserved for the existing league commands (`roster-change`, `sub-request`) which defer publicly as soon as they've read their inputs. On an error they delete the deferred reply and send the reason as an ephemeral follow-up (`LeagueCommandHelper.REPLY_PRIVATELY`). `/dropout`, `/change-team-name` and `/sub-player` are also exceptions: they use a public `reply()`, so their errors are public too.
 
 ### Services
 
