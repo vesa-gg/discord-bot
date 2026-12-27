@@ -1,6 +1,6 @@
 # League Staff DB Roadmap
 
-> **Partly out of date (December 2026).** Where this differs from [core's specs](https://github.com/vesa-gg/core/blob/main/docs/README.md), core wins. Team names stay non-unique (item 1), a team's division comes from the lobby board (item 3), and the [sub request](https://github.com/vesa-gg/core/blob/main/docs/specs/sub-requests.md) and [roster change](https://github.com/vesa-gg/core/blob/main/docs/specs/roster-changes.md) specs define how decisions are recorded (item 4). Schema changes go through core's migrations, not hand-run SQL.
+> **Partly out of date (as of core 0.10.2).** Where this differs from [core's specs](https://github.com/vesa-gg/core/blob/main/docs/README.md), core wins. Team names stay non-unique (item 1), a team's division comes from the lobby board (item 2), and the [sub request](https://github.com/vesa-gg/core/blob/main/docs/specs/sub-requests.md) and [roster change](https://github.com/vesa-gg/core/blob/main/docs/specs/roster-changes.md) specs define how decisions are recorded (item 3). Schema changes go through core's migrations, not hand-run SQL.
 
 What the current schema supports, what it doesn't, and what needs to be built for staff to manage the league entirely through the database (and a future website) without relying on Google Sheets.
 
@@ -36,7 +36,7 @@ CREATE UNIQUE INDEX league_teams_season_id_team_name_idx ON public.league_teams(
 
 ---
 
-### 3. Current Division on a Team
+### 2. Current Division on a Team
 
 **Problem:** `league_teams` has no `division` column. The only way to know a team's current division is to find their most recent `league_lobbies` row, which is inference rather than a first-class fact. Staff can't answer "what division is Team X in?" without a join through lobby history.
 
@@ -50,7 +50,7 @@ No Nhost migration file needed beyond the SQL — just add the column and track 
 
 ---
 
-### 4. Approval Audit Trail on Sub Requests and Roster Changes
+### 3. Approval Audit Trail on Sub Requests and Roster Changes
 
 **Problem:** `league_sub_requests` and `league_roster_changes` have a `status` field but no record of who approved or rejected the request, or when.
 
@@ -68,7 +68,7 @@ ALTER TABLE public.league_roster_changes
 
 ---
 
-### 5. Scoring Layer
+### 4. Scoring Layer
 
 **Problem:** There is no way to record match results. `league_lobbies` has an `overstat_id` but nothing is stored locally. Without stored results, there are no per-week point totals, no standings table, and no basis for manual adjustments.
 
@@ -105,7 +105,7 @@ Weekly totals and season standings are derived by aggregating `points` over `lea
 
 ---
 
-### 6. Manual Point Adjustments
+### 5. Manual Point Adjustments
 
 **Problem:** Staff need to apply point deductions (or additions) for infractions — e.g. a team fielded an ineligible player, a team forfeited without notice, a team violated a conduct rule. These should be auditable and must not corrupt the raw match data in `league_game_results`.
 
@@ -130,7 +130,7 @@ A team's true point total for a week = `SUM(game_results.points)` + `SUM(adjustm
 
 ---
 
-### 7. Forfeit and No-Show Tracking
+### 6. Forfeit and No-Show Tracking
 
 **Problem:** There is no way to record that a team didn't play a given week (bye, no-show, forfeit). This matters because a team that forfeits still needs a lobby row for that week so the absence is recorded, but they should receive 0 points rather than be omitted from standings.
 
@@ -146,7 +146,7 @@ When computing standings, a row with `status != 'played'` contributes 0 game poi
 
 ---
 
-### 8. Lobby Scheduling (Time of Day)
+### 7. Lobby Scheduling (Time of Day)
 
 **Problem:** `league_lobbies.lobby_date` stores the date but not the time. Staff cannot communicate a scheduled start time through the database.
 
@@ -162,9 +162,9 @@ ALTER TABLE public.league_lobbies ADD COLUMN lobby_time timetz;
 
 ## Summary — Migration Order
 
-These can be done independently but the scoring layer (items 3 and 4) should be built together since point adjustments are only meaningful once raw game points exist.
+These can be done independently but the scoring layer (items 4 and 5) should be built together since point adjustments are only meaningful once raw game points exist.
 
-| Priority | Item | Complexity |
+| Item | What | Complexity |
 |----------|------|------------|
 | 1 | Unique team names within a season | Trivial — blocked on Sheets retirement |
 | 2 | Division column on `league_teams` | Trivial — one ALTER |
@@ -174,4 +174,4 @@ These can be done independently but the scoring layer (items 3 and 4) should be 
 | 6 | Forfeit/no-show status on `league_team_lobbies` | Low — one ALTER |
 | 7 | Lobby time column | Trivial — one ALTER |
 
-Items 1–2 and 5–6 are schema-only changes with no new bot commands required — they only need the column added and a website UI (or manual SQL) to populate them. Items 3–4 require new Discord commands so staff can enter results without database access.
+Items 1–3 and 6–7 are schema-only changes with no new bot commands required — they only need the column added and a website UI (or manual SQL) to populate them. Items 4–5 require new Discord commands so staff can enter results without database access.

@@ -2,7 +2,7 @@
 
 Instructions for any coding agent (and any developer) working in this repo. Agent-specific files such as `CLAUDE.md` point here.
 
-A TypeScript Discord bot for the VESA Apex community (repo: [vesa-gg/discord-bot](https://github.com/vesa-gg/discord-bot)). Manages scrim signups, priority (prio) tracking, player bans, MMR, and league signups. Integrates with Nhost (Hasura/GraphQL) as the database, Overstat for Apex tournament stats, HuggingFace for match data uploads, and Google Sheets for league rosters.
+A TypeScript Discord bot for the VESA Apex community (repo: [vesa-gg/discord-bot](https://github.com/vesa-gg/discord-bot)). Manages scrim signups, priority (prio) tracking, player bans, MMR, and league sub requests and roster changes. League signups are on the website; the bot only links there. Integrates with Nhost (Hasura/GraphQL) as the database, Overstat for Apex tournament stats, HuggingFace for match data uploads, and Google Sheets for league rosters.
 
 Deploys automatically to Heroku from the `main` branch.
 
@@ -15,7 +15,9 @@ Deploys automatically to Heroku from the `main` branch.
 - `node_modules/@vesa-gg/core/docs/README.md`: an index of core's feature briefs, specs and ADRs.
 - `business-rules.md` (same folder): a map of the rules core has today, area by area.
 - `feature-workflow.md` (same folder): which docs a new feature needs, and who signs them off, before any code.
-- Then the spec (or the brief, if there's no spec) and every ADR the change touches. They're the rules at the core version this repo pins.
+- Then the spec (or the brief, if there's no spec) and every ADR the change touches.
+
+These docs match the core version this repo pins, but not everything in them is built. `business-rules.md` describes what core does today. Many specs and ADRs are approved but not built yet (core's `README.md` marks which): follow them when building that feature, but don't treat them as current behavior.
 
 Some rules core can't enforce itself, because they need Discord, so the bot has to. For example, core ADR 0006: only players new to a team must be in the League Discord. The bot has nothing to check for this one: it no longer takes league signups (`/league-signup` links to the website), and `/roster-change` is only available in the League Discord, so its players are picked from there. If the bot needs a rule to change, change the doc in core first.
 
@@ -29,11 +31,12 @@ If `node_modules/@vesa-gg/core/docs/` is missing, your install is older than the
 src/
   commands/       # Discord slash commands, one file per command
     scrims/
-      admin/      # Admin-only commands (prio, bans, roles, scrim CRUD)
+      admin/      # Admin-only commands (prio, bans, scrim CRUD)
       signup/     # Member commands (signup, dropout, sub, etc.)
     league/
       admin/      # League admin commands (role-assign)
     overstat/     # Overstat linking and lookup commands
+    permissions/  # Grant, revoke and list role permissions
     utility/      # Ping, user info
     command.ts    # Abstract base classes: Command, AdminCommand, MemberCommand
     interaction.ts # CustomInteraction wrapper
@@ -53,8 +56,10 @@ test/
 
 docs/
   adr/            # Architecture Decision Records (ADR-0001 through ADR-0011)
-  league-data-repository-refactor.md  # Planned refactor: decouple LeagueService from Sheets (complete)
-  league-staff-db-roadmap.md          # Roadmap for full staff management via Nhost (scoring, divisions, adjustments)
+  league-data-repository-refactor.md  # Completed refactor: decouple LeagueService from Sheets (partly out of date)
+  league-nhost-mirror-test-plan.md    # Local test plan for sub request and roster change writes (Sheets + Nhost)
+  league-staff-db-roadmap.md          # Roadmap for full staff management via Nhost (partly out of date; core's specs win)
+  league-tables-migration.md          # Historical: how the league tables were first added by hand
 
 nhost/            # DEPRECATED: stale copy of the Nhost project. Don't run it or edit it; the real one is core's nhost/. Will be deleted.
 ```
@@ -147,7 +152,7 @@ export class MyCommand extends AdminCommand {
 
 Commands are organized into three groups in `src/commands/index.ts`:
 
-- **`commonCommands`** — relevant to both communities (ping, user info, overstat, role management).
+- **`commonCommands`** — relevant to both communities (ping, user info, overstat, permission management).
 - **`scrimCommands`** — scrim-specific (signup, dropout, sub-player, change-team-name, prio, bans, scrim CRUD).
 - **`leagueCommands`** — league-specific (league-signup, roster-change, sub-request, role-assign).
 
@@ -270,13 +275,13 @@ Schema, Hasura metadata and permission changes live only in core's `nhost/` (mig
 
 ## Domain Concepts
 
-- **Scrim**: A practice match session. Tied to a Discord channel. Can be `active` or closed. Has a `prioType` (regular, off, league).
+- **Scrim**: A practice match session. Tied to a Discord channel. Can be `active` or closed. Has a `scrimType` (regular, tournament, league).
 - **Signup**: A team signing up for a scrim. Always 3 players + a signup player (who may also be one of the 3). Team name max 25 chars.
 - **Prio (Priority)**: A penalty applied to a player for a date range with an amount and reason. Affects signup order.
 - **Ban**: Prevents a player from signing up for scrims during a date range.
 - **Overstat**: Third-party Apex stats platform. Players link their Overstat profile to get stats tracked.
 - **MMR/ELO**: Player skill rating stored on the `players` table.
-- **League**: Separate signup flow for a structured league season. The bot's sub requests and roster changes still use Google Sheets as primary, with Nhost as a shadow (ADR-0011). Core ADR 0009 plans to make Nhost primary and keep the sheet as a backup.
+- **League**: A structured league season, separate from scrims. Teams sign up on the website. The bot's sub requests and roster changes still use Google Sheets as primary, with Nhost as a shadow (ADR-0011). Core ADR 0009 plans to make Nhost primary and keep the sheet as a backup.
 
 ---
 
@@ -288,7 +293,7 @@ Schema, Hasura metadata and permission changes live only in core's `nhost/` (mig
 - `lobbySize` is 20 in prod, 1–3 in dev (set in config).
 - When adding a new DB table, add its migration and metadata to core's `nhost/` and add it to the `DbTable` enum in core's `src/db/types.ts`. Nothing DB-related goes in this repo's deprecated `nhost/`.
 - `insertPlayers` de-duplicates by `discordId` before inserting — safe to call with overlapping player lists.
-- HuggingFace uploads are best-effort: errors are caught and logged but don't fail the operation.
+- HuggingFace uploads are best-effort: errors are caught and sent to the alert channel but don't fail the operation.
 - The `@ts-expect-error` in `logInteraction` (dynamic Discord getter call by method name string) is intentional — leave it.
 - All command constructors take `alertService` as the first argument. Check `src/commands/index.ts` for instantiation examples when adding a new command.
 
@@ -310,4 +315,4 @@ The `docs/adr/` directory contains detailed write-ups of the key design decision
 | ADR-0008 | `AlertService` routes operational errors to a Discord channel |
 | ADR-0009 | Commands deployed to separate scrim and league guilds via three command arrays |
 | ADR-0010 | Custom GraphQL query builder |
-| ADR-0011 | Mirror league repository — Sheets primary, Nhost shadow, silent shadow failures (core ADR 0009 plans to replace this) |
+| ADR-0011 | Mirror league repository — Sheets primary, Nhost shadow, shadow failures hidden from users but sent to the alert channel (core ADR 0009 plans to replace this) |

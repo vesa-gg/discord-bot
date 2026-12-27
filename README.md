@@ -11,6 +11,9 @@ This bot has commands for admins and members
 * [Admins](/usage/admins.md)
 
 ## Contributing
+
+Read [AGENTS.md](AGENTS.md) first, whether you're a person or a coding agent: it covers the architecture, conventions and gotchas. The business rules live in [core's docs](https://github.com/vesa-gg/core/blob/main/docs/README.md), which are also installed at `node_modules/@vesa-gg/core/docs/` for the core version this repo pins.
+
 ### Setup
 Install dependencies
 ```sh
@@ -128,7 +131,7 @@ Then reload your shell (`source ~/.zshrc`) and restart nhost.
 
 You'll also need to either create a new discord bot, or ask me (TheHeuman) for my test bot credentials and then input those in the dev section of the config file
 
-Before merge to main, test your new or updated commands on a private discord server, update your config.json file dev property with that servers discord info and insert necessary data into your local nhost from core (`role_permissions` rows granting your test admin role the permissions your commands need, and static_key_values.signup_channel).
+Before merge to main, test your new or updated commands on a private discord server, update your config.json file dev property with that servers discord info and insert necessary data into your local nhost from core (`role_permissions` rows granting your test admin role the permissions your commands need, and a `signup_channel` row in `static_key_value`).
 
 Deploy commands to your private server by first building `npm run build` and the deploying the commands `npm run deploy-commands`
 
@@ -139,8 +142,8 @@ The bot can use hot reloads `npm run start:watch` or you can run it normally fro
 After merge to main heroku will automatically start a new build. This build consists of 
 * `heroku-prebuild` script in package.json, heroku has secrets as env variables so they are auto populated by the script
 * Then runs `npm install` and `npm run build` automatically,
-* Then runs the worker specified in the `Procfile`
-* Finally it runs the release task in the same Procfile to deploy the commands.
+* Then runs the release task in the `Procfile` to deploy the commands
+* Finally it starts the new worker specified in the same `Procfile`
 
 A bot deploy never changes the database.
 

@@ -3,7 +3,7 @@
 **Status:** Accepted — temporary; intended to be replaced once Nhost data is validated  
 **Date:** 2026-05-24
 
-> **Planned to be superseded.** This still describes which side is primary in the bot today. [Core ADR 0009](https://github.com/vesa-gg/core/blob/main/docs/adr/0009-sub-and-roster-change-requests-are-checked-in-core-and-saved-to-nhost-first.md) makes Nhost primary for sub requests and roster changes and keeps the sheet as a backup, so step 3 of the cutover below (removing Sheets) no longer applies. The bot release that makes the switch adds an ADR here superseding this one.
+> **Planned to be superseded (as of core 0.10.2).** This still describes which side is primary in the bot today. [Core ADR 0009](https://github.com/vesa-gg/core/blob/main/docs/adr/0009-sub-and-roster-change-requests-are-checked-in-core-and-saved-to-nhost-first.md) makes Nhost primary for sub requests and roster changes and keeps the sheet as a backup, so step 3 of the cutover below (removing Sheets) no longer applies. The bot release that makes the switch adds an ADR here superseding this one.
 >
 > **Since core 0.8.0,** the writes run one after the other, not concurrently: primary first, then the shadow only if the primary succeeded. Total latency is the sum of both.
 

@@ -1,6 +1,6 @@
 # League Data Repository Refactor
 
-> **Partly out of date (December 2026).** The refactor is done, but the plan to retire Sheets has changed: [core ADR 0009](https://github.com/vesa-gg/core/blob/main/docs/adr/0009-sub-and-roster-change-requests-are-checked-in-core-and-saved-to-nhost-first.md) makes Nhost primary and keeps the sheet as a backup.
+> **Partly out of date (as of core 0.10.2).** The refactor is done, but the plan to retire Sheets has changed: [core ADR 0009](https://github.com/vesa-gg/core/blob/main/docs/adr/0009-sub-and-roster-change-requests-are-checked-in-core-and-saved-to-nhost-first.md) makes Nhost primary and keeps the sheet as a backup.
 
 ## Goal
 
