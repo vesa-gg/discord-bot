@@ -1,5 +1,7 @@
 # League Staff DB Roadmap
 
+> **Partly out of date (December 2026).** Where this differs from [core's specs](https://github.com/vesa-gg/core/blob/main/docs/README.md), core wins. Team names stay non-unique (item 1), a team's division comes from the lobby board (item 3), and the [sub request](https://github.com/vesa-gg/core/blob/main/docs/specs/sub-requests.md) and [roster change](https://github.com/vesa-gg/core/blob/main/docs/specs/roster-changes.md) specs define how decisions are recorded (item 4). Schema changes go through core's migrations, not hand-run SQL.
+
 What the current schema supports, what it doesn't, and what needs to be built for staff to manage the league entirely through the database (and a future website) without relying on Google Sheets.
 
 ---

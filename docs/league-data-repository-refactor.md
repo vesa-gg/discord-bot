@@ -1,5 +1,7 @@
 # League Data Repository Refactor
 
+> **Partly out of date (December 2026).** The refactor is done, but the plan to retire Sheets has changed: [core ADR 0009](https://github.com/vesa-gg/core/blob/main/docs/adr/0009-sub-and-roster-change-requests-are-checked-in-core-and-saved-to-nhost-first.md) makes Nhost primary and keeps the sheet as a backup.
+
 ## Goal
 
 Decouple `LeagueService` from Google Sheets so that switching to Nhost as the data source touches one file: `services/index.ts`. A parallel-run phase will let both sources be validated side-by-side for at least one full season before cutting over.

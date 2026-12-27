@@ -53,7 +53,7 @@ For complex mutations that cannot be expressed through the generic builder — `
 - `ExtractReturnType` provides accurate return types for `get` queries at the call site without a build step or schema sync. Adding a new field to a query automatically updates the return type.
 - There is no schema validation at compile time. Typos in table names, field names, or comparator strings only fail at runtime when Nhost rejects the query.
 - The complex mutations that bypass the builder (`replaceTeammate`, `changeTeamName`) have no type safety on their return values — they cast via `as unknown as`. These are the most fragile parts of the DB layer.
-- **Known open issue — strings are not correctly escaped.** `createValueString` interpolates values directly into query strings via template literals without sanitizing special characters. A value containing a quote, backslash, or GraphQL metacharacter can corrupt the query or, if user-supplied input ever reaches this path, enable GraphQL injection. This is a known bug tracked in the GitHub issue tracker. All callers currently pass application-controlled values (UUIDs, ISO dates, enum strings), which limits the immediate exposure, but the fix — escaping or parameterizing values before interpolation — is outstanding work.
+- **String escaping (fixed in core).** `createValueString` originally interpolated strings without escaping them, which risked corrupted queries and GraphQL injection. It now escapes them with core's `gqlString`. Raw `customQuery` strings aren't escaped for you, so any value interpolated into one must be escaped first.
 
 ## Migration Path
 

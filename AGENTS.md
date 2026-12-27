@@ -13,11 +13,13 @@ Deploys automatically to Heroku from the `main` branch.
 **Read core's docs before changing anything core covers** (league signups, change requests, applications, permissions, scrims rules). They're installed with the package:
 
 - `node_modules/@vesa-gg/core/docs/README.md`: an index of core's feature briefs, specs and ADRs.
+- `business-rules.md` (same folder): a map of the rules core has today, area by area.
+- `feature-workflow.md` (same folder): which docs a new feature needs, and who signs them off, before any code.
 - Then the spec (or the brief, if there's no spec) and every ADR the change touches. They're the rules at the core version this repo pins.
 
 Some rules core can't enforce itself, because they need Discord, so the bot has to. For example, core ADR 0006: only players new to a team must be in the League Discord. The bot has nothing to check for this one: it no longer takes league signups (`/league-signup` links to the website), and `/roster-change` is only available in the League Discord, so its players are picked from there. If the bot needs a rule to change, change the doc in core first.
 
-If `node_modules/@vesa-gg/core/docs/` is missing (a core version from before it shipped its docs), read them on GitHub at the pinned tag.
+If `node_modules/@vesa-gg/core/docs/` is missing, your install is older than the pin: run `npm ci`. Core ships its docs from v0.10.2 on.
 
 ---
 
@@ -197,7 +199,7 @@ Compound expressions:
 { operator: "or", expressions: [expr1, expr2] }
 ```
 
-**Known issue — GraphQL injection**: `createValueString` in `NhostDb` interpolates values directly into query strings without escaping. All current callers pass application-controlled values (UUIDs, ISO dates, enum strings), but the fix — escaping or parameterizing values — is outstanding. Do not pass raw user input through the query builder.
+**Escaping**: the query builder escapes string values. `customQuery` sends its string as is, so never interpolate raw user input into one; core escapes values with its internal `gqlString`, so a query that needs user input belongs in core.
 
 **Known limitation — DB class size**: The single `DB` class mixes generic CRUD, domain-specific helpers, serverless function wrappers, and file operations. A future refactor should break it into domain-scoped interfaces (`ScrimDb`, `PlayerDb`, `LeagueDb`). See ADR-0007 for the full write-up.
 
@@ -274,7 +276,7 @@ Schema, Hasura metadata and permission changes live only in core's `nhost/` (mig
 - **Ban**: Prevents a player from signing up for scrims during a date range.
 - **Overstat**: Third-party Apex stats platform. Players link their Overstat profile to get stats tracked.
 - **MMR/ELO**: Player skill rating stored on the `players` table.
-- **League**: Separate signup flow for a structured league season. Uses Google Sheets for roster tracking (planned migration to Nhost — see `docs/league-data-repository-refactor.md`).
+- **League**: Separate signup flow for a structured league season. The bot's sub requests and roster changes still use Google Sheets as primary, with Nhost as a shadow (ADR-0011). Core ADR 0009 plans to make Nhost primary and keep the sheet as a backup.
 
 ---
 
@@ -307,5 +309,5 @@ The `docs/adr/` directory contains detailed write-ups of the key design decision
 | ADR-0007 | Abstract `DB` class as the database interface; known issue: class is growing unwieldy |
 | ADR-0008 | `AlertService` routes operational errors to a Discord channel |
 | ADR-0009 | Commands deployed to separate scrim and league guilds via three command arrays |
-| ADR-0010 | Custom GraphQL query builder; known issue: strings not escaped (injection risk) |
-| ADR-0011 | Mirror league repository — Sheets primary, Nhost shadow, silent shadow failures |
+| ADR-0010 | Custom GraphQL query builder |
+| ADR-0011 | Mirror league repository — Sheets primary, Nhost shadow, silent shadow failures (core ADR 0009 plans to replace this) |
