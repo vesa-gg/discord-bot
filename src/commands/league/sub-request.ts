@@ -150,8 +150,9 @@ export class LeagueSubRequestCommand extends MemberCommand {
     const overstatText = (link?: string) =>
       link && link.toLowerCase() !== "none" ? ` [Overstat](<${link}>)` : "";
 
+    let subResult: Awaited<ReturnType<LeagueService["subRequest"]>>;
     try {
-      const subResult = await this.leagueService.subRequest(
+      subResult = await this.leagueService.subRequest(
         VesaDivision[teamDivision],
         teamName,
         WeekNumbers[weekNumber],
@@ -161,34 +162,41 @@ export class LeagueSubRequestCommand extends MemberCommand {
         requestedByMember,
         additionalComments,
       );
-      const playerOutOverstatText = overstatText(
-        subResult.playerOut.overstatLink,
-      );
-      const playerInOverstatText = overstatText(
-        subResult.playerIn.overstatLink,
-      );
-      if (subResult.rowNumber === null && subResult.sheetUrl !== null) {
-        await interaction.followUp(
-          `Problem parsing google sheets response, please check sheet to see if your sub request went through before resubmitting\n<${subResult.sheetUrl}>`,
-        );
-      } else {
-        const sheetInfo = subResult.sheetUrl
-          ? `\n[Sheet row #${subResult.rowNumber}](<${subResult.sheetUrl}>)\nNavigate to the "${subResult.tabName}" tab at the bottom of the sheet`
-          : "";
-        const discordReplyMessage = `Sub requested for __${teamName}__ (${VesaDivision[teamDivision]})\nSubbing out <@${playerOut.id}>${playerOutOverstatText}\nSubbing in <@${playerIn.id}>${playerInOverstatText}\nRequested week: ${WeekNumbers[weekNumber]}${sheetInfo}${roleMention}`;
-        await interaction.followUp(discordReplyMessage);
-      }
-      if (!subResult.playerIn.overstatLink) {
-        await interaction.followUp(
-          `<@${requestedByMember.id}> No overstat provided for the player subbing in, please reply to this message with screenshots of the entire screen showing their ranked stats from the last two seasons in this channel.`,
-        );
-      }
     } catch (e) {
       await LeagueCommandHelper.REPLY_PRIVATELY(
         interaction,
         `Sub request not made. ${LeagueCommandHelper.WITH_DISCORD_HINT(e)}`,
       );
+      return;
     }
+
+    const playerOutOverstatText = overstatText(
+      subResult.playerOut.overstatLink,
+    );
+    const playerInOverstatText = overstatText(subResult.playerIn.overstatLink);
+    let post: string;
+    if (subResult.rowNumber === null && subResult.sheetUrl !== null) {
+      post = `Problem parsing google sheets response, please check sheet to see if your sub request went through before resubmitting\n<${subResult.sheetUrl}>`;
+    } else {
+      const sheetInfo = subResult.sheetUrl
+        ? `\n[Sheet row #${subResult.rowNumber}](<${subResult.sheetUrl}>)\nNavigate to the "${subResult.tabName}" tab at the bottom of the sheet`
+        : "";
+      post = `Sub requested for __${teamName}__ (${VesaDivision[teamDivision]})\nSubbing out <@${playerOut.id}>${playerOutOverstatText}\nSubbing in <@${playerIn.id}>${playerInOverstatText}\nRequested week: ${WeekNumbers[weekNumber]}${sheetInfo}${roleMention}`;
+    }
+    const screenshots =
+      "screenshots of the entire screen showing their ranked stats from the last two seasons in this channel.";
+    await LeagueCommandHelper.POST_SAVED_REQUEST(
+      interaction,
+      { type: "sub request", teamName },
+      post,
+      subResult.playerIn.overstatLink
+        ? undefined
+        : {
+            post: `<@${requestedByMember.id}> No overstat provided for the player subbing in, please reply to this message with ${screenshots}`,
+            // Private messages can't be replied to
+            privateMessage: `No overstat provided for the player subbing in, please send ${screenshots}`,
+          },
+    );
   }
 }
 

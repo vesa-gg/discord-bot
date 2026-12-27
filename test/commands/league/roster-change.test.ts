@@ -196,5 +196,46 @@ describe("Roster change", () => {
       await command.run(interaction);
       expectPrivateReply("Roster change not made. Error: Nhost failure");
     });
+
+    it("Should say the request was saved when the public post fails", async () => {
+      jest
+        .mocked(interaction.followUp)
+        .mockRejectedValueOnce(new Error("Discord failure"));
+      await command.run(interaction);
+      expect(rosterChangeSpy).toHaveBeenCalledTimes(1);
+      expect(interaction.deleteReply).toHaveBeenCalled();
+      expect(interaction.followUp).toHaveBeenCalledTimes(2);
+      expect(interaction.followUp).toHaveBeenLastCalledWith({
+        content:
+          "Problem posting your roster change for __Dude Cube__ to Discord. It was saved, so please don't resubmit it. Ping an admin with this error message so they can review it\nError: Discord failure",
+        ephemeral: true,
+      });
+    });
+
+    it("Should keep the public post and send the no-overstat instructions privately when posting them fails", async () => {
+      rosterChangeSpy.mockResolvedValueOnce(
+        resultWith(overstats.player1, undefined),
+      );
+      jest
+        .mocked(interaction.followUp)
+        .mockResolvedValueOnce(undefined as never)
+        .mockRejectedValueOnce(new Error("Discord failure"));
+      await command.run(interaction);
+      expect(interaction.deleteReply).not.toHaveBeenCalled();
+      expect(interaction.followUp).toHaveBeenCalledTimes(3);
+      expect(interaction.followUp).toHaveBeenLastCalledWith({
+        content:
+          "No overstat provided for the player being added, create a ticket to finalize this change https://discord.com/channels/1292412338749837383/1354736726748172429. You'll need to provide screenshots of the entire screen showing their ranked stats from the last two seasons in the ticket.",
+        ephemeral: true,
+      });
+    });
+
+    it("Should not save when the approval role can't be looked up", async () => {
+      jest
+        .spyOn(mockStaticValueService, "getSubApprovalRoleId")
+        .mockRejectedValueOnce(new Error("Nhost failure"));
+      await expect(command.run(interaction)).rejects.toThrow("Nhost failure");
+      expect(rosterChangeSpy).not.toHaveBeenCalled();
+    });
   });
 });

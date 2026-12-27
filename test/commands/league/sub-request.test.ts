@@ -203,5 +203,38 @@ describe("Sub request", () => {
       await command.run(interaction);
       expectPrivateReply("Sub request not made. Error: Nhost failure");
     });
+
+    it("Should say the request was saved when the public post fails", async () => {
+      jest
+        .mocked(interaction.followUp)
+        .mockRejectedValueOnce(new Error("Discord failure"));
+      await command.run(interaction);
+      expect(subRequestSpy).toHaveBeenCalledTimes(1);
+      expect(interaction.deleteReply).toHaveBeenCalled();
+      expect(interaction.followUp).toHaveBeenCalledTimes(2);
+      expect(interaction.followUp).toHaveBeenLastCalledWith({
+        content:
+          "Problem posting your sub request for __Dude Cube__ to Discord. It was saved, so please don't resubmit it. Ping an admin with this error message so they can review it\nError: Discord failure",
+        ephemeral: true,
+      });
+    });
+
+    it("Should keep the public post and send the no-overstat instructions privately when posting them fails", async () => {
+      subRequestSpy.mockResolvedValueOnce(
+        resultWith(overstats.player1, undefined),
+      );
+      jest
+        .mocked(interaction.followUp)
+        .mockResolvedValueOnce(undefined as never)
+        .mockRejectedValueOnce(new Error("Discord failure"));
+      await command.run(interaction);
+      expect(interaction.deleteReply).not.toHaveBeenCalled();
+      expect(interaction.followUp).toHaveBeenCalledTimes(3);
+      expect(interaction.followUp).toHaveBeenLastCalledWith({
+        content:
+          "No overstat provided for the player subbing in, please send screenshots of the entire screen showing their ranked stats from the last two seasons in this channel.",
+        ephemeral: true,
+      });
+    });
   });
 });

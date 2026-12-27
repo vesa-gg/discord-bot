@@ -99,8 +99,13 @@ export class RosterChangeCommand extends MemberCommand {
 
     await interaction.deferReply();
 
+    const subApprovalRoleId =
+      await this.staticValueService.getSubApprovalRoleId();
+    const roleMention = subApprovalRoleId ? `\n<@&${subApprovalRoleId}>` : "";
+
+    let rosterResult: Awaited<ReturnType<LeagueService["rosterChange"]>>;
     try {
-      const rosterResult = await this.leagueService.rosterChange(
+      rosterResult = await this.leagueService.rosterChange(
         VesaDivision[teamDivision],
         teamName,
         {
@@ -122,41 +127,44 @@ export class RosterChangeCommand extends MemberCommand {
         requestedByMember,
         additionalComments,
       );
-      const playerOutOverstat = rosterResult.playerOut.overstatLink;
-      const playerInOverstat = rosterResult.playerIn.overstatLink;
-      if (rosterResult.rowNumber === null && rosterResult.sheetUrl !== null) {
-        await interaction.followUp(
-          `Problem parsing google sheets response, please check sheet to see if your roster change went through before resubmitting\n<${rosterResult.sheetUrl}>`,
-        );
-      } else {
-        const subApprovalRoleId =
-          await this.staticValueService.getSubApprovalRoleId();
-        const roleMention = subApprovalRoleId
-          ? `\n<@&${subApprovalRoleId}>`
-          : "";
-        const playerOutOverstatText = playerOutOverstat
-          ? ` [Overstat](<${playerOutOverstat}>)`
-          : "";
-        const playerInOverstatText = playerInOverstat
-          ? ` [Overstat](<${playerInOverstat}>)`
-          : "";
-        const sheetInfo = rosterResult.sheetUrl
-          ? `\n[Sheet row #${rosterResult.rowNumber}](<${rosterResult.sheetUrl}>)\nNavigate to the "${rosterResult.tabName}" tab at the bottom of the sheet`
-          : "";
-        const discordReplyMessage = `Roster change requested for __${teamName}__ (${VesaDivision[teamDivision]})\nRemoving <@${playerOut.id}>${playerOutOverstatText}\nAdding <@${playerIn.id}>${playerInOverstatText}${sheetInfo}${roleMention}`;
-        await interaction.followUp(discordReplyMessage);
-      }
-      if (!playerInOverstat) {
-        await interaction.followUp(
-          `<@${requestedByMember.id}> No overstat provided for the player being added, create a ticket to finalize this change https://discord.com/channels/1292412338749837383/1354736726748172429. You'll need to provide screenshots of the entire screen showing their ranked stats from the last two seasons in the ticket.`,
-        );
-      }
     } catch (e) {
       await LeagueCommandHelper.REPLY_PRIVATELY(
         interaction,
         `Roster change not made. ${LeagueCommandHelper.WITH_DISCORD_HINT(e)}`,
       );
+      return;
     }
+
+    const playerOutOverstat = rosterResult.playerOut.overstatLink;
+    const playerInOverstat = rosterResult.playerIn.overstatLink;
+    let post: string;
+    if (rosterResult.rowNumber === null && rosterResult.sheetUrl !== null) {
+      post = `Problem parsing google sheets response, please check sheet to see if your roster change went through before resubmitting\n<${rosterResult.sheetUrl}>`;
+    } else {
+      const playerOutOverstatText = playerOutOverstat
+        ? ` [Overstat](<${playerOutOverstat}>)`
+        : "";
+      const playerInOverstatText = playerInOverstat
+        ? ` [Overstat](<${playerInOverstat}>)`
+        : "";
+      const sheetInfo = rosterResult.sheetUrl
+        ? `\n[Sheet row #${rosterResult.rowNumber}](<${rosterResult.sheetUrl}>)\nNavigate to the "${rosterResult.tabName}" tab at the bottom of the sheet`
+        : "";
+      post = `Roster change requested for __${teamName}__ (${VesaDivision[teamDivision]})\nRemoving <@${playerOut.id}>${playerOutOverstatText}\nAdding <@${playerIn.id}>${playerInOverstatText}${sheetInfo}${roleMention}`;
+    }
+    const noOverstatMessage =
+      "No overstat provided for the player being added, create a ticket to finalize this change https://discord.com/channels/1292412338749837383/1354736726748172429. You'll need to provide screenshots of the entire screen showing their ranked stats from the last two seasons in the ticket.";
+    await LeagueCommandHelper.POST_SAVED_REQUEST(
+      interaction,
+      { type: "roster change", teamName },
+      post,
+      playerInOverstat
+        ? undefined
+        : {
+            post: `<@${requestedByMember.id}> ${noOverstatMessage}`,
+            privateMessage: noOverstatMessage,
+          },
+    );
   }
 }
 
