@@ -35,6 +35,7 @@ describe("Sub request", () => {
   let stringInputs: Record<string, string | null>;
   let weekNumber: number;
   let interaction: CustomInteraction;
+  let membersInServer: string[];
   let subRequestSpy: jest.SpiedFunction<LeagueService["subRequest"]>;
 
   // What core returns once it has written, with the links it resolved.
@@ -68,6 +69,7 @@ describe("Sub request", () => {
       [inputNames.playerOutInputNames.overstatLink]: null,
       [inputNames.additionalComments]: "None",
     };
+    membersInServer = [inputNames.playerInInputNames.user];
     interaction = {
       invisibleReply: jest.fn(),
       deferReply: jest.fn(),
@@ -80,6 +82,7 @@ describe("Sub request", () => {
             : key === inputNames.playerInInputNames.user
               ? playerIn
               : null,
+        getMember: (key: string) => (membersInServer.includes(key) ? {} : null),
         getString: (key: string) => stringInputs[key] ?? null,
         getChoice: (key: string) => {
           if (key === inputNames.teamDivision) return 4;
@@ -162,6 +165,22 @@ describe("Sub request", () => {
     expect(interaction.followUp).toHaveBeenCalledWith(
       `Problem parsing google sheets response, please check sheet to see if your sub request went through before resubmitting\n<https://docs.google.com/spreadsheets/d/mock_sub_sheet_id>`,
     );
+  });
+
+  it("Should refuse an incoming player who isn't in the League Discord, without saving", async () => {
+    membersInServer = [inputNames.playerOutInputNames.user];
+    await command.run(interaction);
+    expect(subRequestSpy).not.toHaveBeenCalled();
+    expect(interaction.deferReply).not.toHaveBeenCalled();
+    expect(interaction.invisibleReply).toHaveBeenCalledWith(
+      "Sub request not made. Player 2 isn't in the League Discord. They need to join it first, then you can send this again",
+    );
+  });
+
+  it("Should allow an outgoing player who left the League Discord", async () => {
+    membersInServer = [inputNames.playerInInputNames.user];
+    await command.run(interaction);
+    expect(subRequestSpy).toHaveBeenCalledTimes(1);
   });
 
   describe("errors", () => {

@@ -41,6 +41,16 @@ export class SubPlayerCommand extends MemberCommand {
       this.inputNames.addPlayer,
       true,
     );
+
+    // Discord also accepts the ID of someone outside the server; getMember is
+    // null for them. The player going out may have left, so isn't checked.
+    if (!interaction.options.getMember(this.inputNames.addPlayer)) {
+      await interaction.invisibleReply(
+        `Sub not made. ${playerToAdd.displayName} isn't in the scrim Discord. They need to join it first, then you can send this again`,
+      );
+      return;
+    }
+
     await interaction.reply("Fetched all input and working on your request!");
 
     let team: ScrimSignup;

@@ -16,6 +16,7 @@ Fill out the required fields: team name, player 1, player 2, and player 3
 You don't have to be one of the players to sign a team up. The signup is refused if:
 
 * the team name is already taken in this scrim (names can be up to 25 characters)
+* any player isn't in the scrim Discord
 * any player is already on another team in this scrim
 * any player hasn't linked their Overstat (see [/link-overstat](#link-overstat)), unless the requirement is turned off or you have the `manage_signups` permission
 * any player is banned from scrims on the day of the scrim
@@ -61,7 +62,7 @@ Will only work if you are a player on the team, signed up the team, or have the 
 
 Fill out the required fields: team-name (exactly as it was signed up), remove-player, add-player
 
-The new player can't be on any team in this scrim or banned from scrims on the day of the scrim. They also need their Overstat linked, unless that requirement is turned off
+The new player must be in the scrim Discord, even if an admin makes the sub. They can't be on any team in this scrim or banned from scrims on the day of the scrim. They also need their Overstat linked, unless that requirement is turned off
 
 Rosters lock before the scrim, 2 hours before the start by default. After that, ping your host to make the sub
 

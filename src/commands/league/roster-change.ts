@@ -97,6 +97,17 @@ export class RosterChangeCommand extends MemberCommand {
     const additionalComments =
       interaction.options.getString(this.inputNames.additionalComments) ?? "";
 
+    // Discord also accepts the ID of someone outside the server; getMember is
+    // null for them. The player going out may have left, so isn't checked.
+    if (
+      !interaction.options.getMember(this.inputNames.playerInInputNames.user)
+    ) {
+      await interaction.invisibleReply(
+        `Roster change not made. ${playerIn.displayName} isn't in the League Discord. They need to join it first, then you can send this again`,
+      );
+      return;
+    }
+
     await interaction.deferReply();
 
     const subApprovalRoleId =

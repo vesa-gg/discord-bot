@@ -20,6 +20,8 @@ Fill out the required fields: team-name, team-division, week-number, player-out,
 
 Optionally: player-out-overstat-link (only needed if not already linked), additional-comments
 
+The player-in must be in the league Discord. If they aren't, the bot tells you privately and the request isn't made. The player-out can have left.
+
 Placement days follow the same rules as other weeks: the sub can't be from a higher division than the team, and the player going out needs an Overstat link (or "None").
 
 ## /roster-change
@@ -34,6 +36,8 @@ The bot posts your request in the channel. It no longer includes the sheet link 
 Fill out the required fields: team-name, team-division, player-out, player-in, player-in-overstat-link
 
 Optionally: player-out-overstat-link (only needed if not already linked), additional-comments
+
+The player-in must be in the league Discord. If they aren't, the bot tells you privately and the request isn't made. The player-out can have left.
 
 ## /link-overstat
 Links an overstat overview url to your discord account so we can gauge your skill level

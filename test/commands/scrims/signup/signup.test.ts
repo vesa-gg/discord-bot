@@ -42,6 +42,7 @@ describe("Sign up", () => {
   let signupAddTeamSpy: jest.SpiedFunction<SignupService["addTeam"]>;
 
   let command: SignupCommand;
+  let notInServer: string[];
 
   const signupMember = {
     displayName: "Signup User",
@@ -94,6 +95,7 @@ describe("Sign up", () => {
             return player3;
           }
         },
+        getMember: (key: string) => (notInServer.includes(key) ? null : {}),
         getString: () => "team name",
       },
       member: signupMember,
@@ -132,6 +134,7 @@ describe("Sign up", () => {
   });
 
   beforeEach(() => {
+    notInServer = [];
     replySpy.mockClear();
     editReplySpy.mockClear();
     followUpSpy.mockClear();
@@ -164,6 +167,15 @@ describe("Sign up", () => {
         "Your admin role overrode missing overstats for: Player 1, Player 2, Player 3",
       ephemeral: true,
     });
+  });
+
+  it("Should name every player who isn't in the scrim Discord, without saving", async () => {
+    notInServer = ["player1", "player3"];
+    await command.run(basicInteraction);
+    expect(signupAddTeamSpy).not.toHaveBeenCalled();
+    expect(basicInteraction.invisibleReply).toHaveBeenLastCalledWith(
+      "Team not signed up. Not in the scrim Discord: Player 1, Player 3. They need to join it first, then you can send this again",
+    );
   });
 
   it("Should complete signup and show overstat encouragement when overstat is not required", async () => {
