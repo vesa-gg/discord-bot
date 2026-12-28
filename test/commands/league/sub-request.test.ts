@@ -36,6 +36,10 @@ describe("Sub request", () => {
   let weekNumber: number;
   let interaction: CustomInteraction;
   let membersInServer: string[];
+  const approvalRoleOnly = {
+    parse: ["users"],
+    roles: ["sub-approval-role-id"],
+  };
   let subRequestSpy: jest.SpiedFunction<LeagueService["subRequest"]>;
 
   // What core returns once it has written, with the links it resolved.
@@ -118,9 +122,10 @@ describe("Sub request", () => {
       requestingMember,
       "None",
     );
-    expect(interaction.followUp).toHaveBeenCalledWith(
-      `Sub requested for __Dude Cube__ (Division4)\nSubbing out <@player1id> [Overstat](<${overstats.player1}>)\nSubbing in <@player2id> [Overstat](<${overstats.player2}>)\nRequested week: Week1\n[Sheet row #0](<https://docs.google.com/spreadsheets/d/mock_sub_sheet_id>)\nNavigate to the "mock_sub_tab_name" tab at the bottom of the sheet\n<@&sub-approval-role-id>`,
-    );
+    expect(interaction.followUp).toHaveBeenCalledWith({
+      content: `Sub requested for __Dude Cube__ (Division4)\nSubbing out <@player1id> [Overstat](<${overstats.player1}>)\nSubbing in <@player2id> [Overstat](<${overstats.player2}>)\nRequested week: Week1\n[Sheet row #0](<https://docs.google.com/spreadsheets/d/mock_sub_sheet_id>)\nNavigate to the "mock_sub_tab_name" tab at the bottom of the sheet\n<@&sub-approval-role-id>`,
+      allowedMentions: approvalRoleOnly,
+    });
   });
 
   it("Should send a placement day sub to core like any other week's", async () => {
@@ -128,9 +133,10 @@ describe("Sub request", () => {
     await command.run(interaction);
     expect(subRequestSpy).toHaveBeenCalledTimes(1);
     expect(subRequestSpy.mock.calls[0][2]).toBe("PlacementDay1");
-    expect(interaction.followUp).toHaveBeenCalledWith(
-      expect.stringContaining("Requested week: PlacementDay1\n"),
-    );
+    expect(interaction.followUp).toHaveBeenCalledWith({
+      content: expect.stringContaining("Requested week: PlacementDay1\n"),
+      allowedMentions: approvalRoleOnly,
+    });
   });
 
   it("Should leave out the sheet row when core returns none", async () => {
@@ -141,9 +147,10 @@ describe("Sub request", () => {
     });
     await command.run(interaction);
     expect(interaction.followUp).toHaveBeenCalledTimes(1);
-    expect(interaction.followUp).toHaveBeenCalledWith(
-      `Sub requested for __Dude Cube__ (Division4)\nSubbing out <@player1id> [Overstat](<${overstats.player1}>)\nSubbing in <@player2id> [Overstat](<${overstats.player2}>)\nRequested week: Week1\n<@&sub-approval-role-id>`,
-    );
+    expect(interaction.followUp).toHaveBeenCalledWith({
+      content: `Sub requested for __Dude Cube__ (Division4)\nSubbing out <@player1id> [Overstat](<${overstats.player1}>)\nSubbing in <@player2id> [Overstat](<${overstats.player2}>)\nRequested week: Week1\n<@&sub-approval-role-id>`,
+      allowedMentions: approvalRoleOnly,
+    });
   });
 
   it("Should post no-overstat instructions when core resolves no link for the player subbing in", async () => {
@@ -162,9 +169,10 @@ describe("Sub request", () => {
       resultWith(undefined, overstats.player2, null),
     );
     await command.run(interaction);
-    expect(interaction.followUp).toHaveBeenCalledWith(
-      `Problem parsing google sheets response, please check sheet to see if your sub request went through before resubmitting\n<https://docs.google.com/spreadsheets/d/mock_sub_sheet_id>`,
-    );
+    expect(interaction.followUp).toHaveBeenCalledWith({
+      content: `Problem parsing google sheets response, please check sheet to see if your sub request went through before resubmitting\n<https://docs.google.com/spreadsheets/d/mock_sub_sheet_id>`,
+      allowedMentions: approvalRoleOnly,
+    });
   });
 
   it("Should refuse an incoming player who isn't in the League Discord, without saving", async () => {

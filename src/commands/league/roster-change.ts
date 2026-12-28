@@ -169,6 +169,7 @@ export class RosterChangeCommand extends MemberCommand {
       interaction,
       { type: "roster change", teamName },
       post,
+      subApprovalRoleId,
       playerInOverstat
         ? undefined
         : {

@@ -35,15 +35,23 @@ export class LeagueCommandHelper {
   /**
    * Posts a request that core has already saved. A Discord failure here must
    * not read as "not made", or the team sends the request again.
+   * Only the approval role can be pinged, not one typed in the team name.
    */
   static async POST_SAVED_REQUEST(
     interaction: CustomInteraction,
     request: { type: string; teamName: string },
     post: string,
+    approvalRoleId: string | null | undefined,
     noOverstat?: { post: string; privateMessage: string },
   ): Promise<void> {
     try {
-      await interaction.followUp(post);
+      await interaction.followUp({
+        content: post,
+        allowedMentions: {
+          parse: ["users"],
+          roles: approvalRoleId ? [approvalRoleId] : [],
+        },
+      });
     } catch (e) {
       console.error(`Could not post saved ${request.type}`, e);
       await this.REPLY_PRIVATELY(

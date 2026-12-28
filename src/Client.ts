@@ -7,4 +7,7 @@ export const client = new ExtendedClient({
     GatewayIntentBits.GuildPresences,
     GatewayIntentBits.GuildMembers,
   ],
+  // Posts repeat text members typed, like team names, so roles and @everyone
+  // only ping when a message allows it itself.
+  allowedMentions: { parse: ["users"] },
 });
