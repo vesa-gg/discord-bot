@@ -7,13 +7,10 @@ import {
   StaticValueService,
 } from "@vesa-gg/core";
 import { AlertService } from "../../../src/services/alert";
-import { DiscordService } from "../../../src/services/discord";
 import { provideMagickalMock } from "../../mocks/magickal-mock";
 
 // Core owns the league rules and overstat links; these tests mock core and
 // only check what the bot sends it and how the bot replies.
-jest.mock("../../../src/config", () => ({ appConfig: {} }));
-
 describe("Sub request", () => {
   const overstats = {
     player1: getPlayerOverstatUrl("1"),
@@ -28,19 +25,17 @@ describe("Sub request", () => {
 
   const mockLeagueService = provideMagickalMock(LeagueService);
   const mockStaticValueService = provideMagickalMock(StaticValueService);
-  const mockDiscordService = provideMagickalMock(DiscordService);
   const command = new LeagueSubRequestCommand(
     provideMagickalMock(AlertService),
     mockLeagueService,
     mockStaticValueService,
-    mockDiscordService,
   );
   const inputNames = command.inputNames;
 
   let stringInputs: Record<string, string | null>;
   let weekNumber: number;
   let interaction: CustomInteraction;
-  let isLeagueMemberSpy: jest.SpiedFunction<DiscordService["isLeagueMember"]>;
+  let membersInServer: string[];
   let subRequestSpy: jest.SpiedFunction<LeagueService["subRequest"]>;
 
   // What core returns once it has written, with the links it resolved.
@@ -74,6 +69,7 @@ describe("Sub request", () => {
       [inputNames.playerOutInputNames.overstatLink]: null,
       [inputNames.additionalComments]: "None",
     };
+    membersInServer = [inputNames.playerInInputNames.user];
     interaction = {
       invisibleReply: jest.fn(),
       deferReply: jest.fn(),
@@ -86,6 +82,7 @@ describe("Sub request", () => {
             : key === inputNames.playerInInputNames.user
               ? playerIn
               : null,
+        getMember: (key: string) => (membersInServer.includes(key) ? {} : null),
         getString: (key: string) => stringInputs[key] ?? null,
         getChoice: (key: string) => {
           if (key === inputNames.teamDivision) return 4;
@@ -103,15 +100,6 @@ describe("Sub request", () => {
     jest
       .spyOn(mockStaticValueService, "getSubApprovalRoleId")
       .mockResolvedValue("sub-approval-role-id");
-    isLeagueMemberSpy = jest
-      .spyOn(mockDiscordService, "isLeagueMember")
-      .mockResolvedValue(true);
-  });
-
-  it("Should only check that the incoming player is in the League Discord", async () => {
-    await command.run(interaction);
-    expect(isLeagueMemberSpy.mock.calls).toEqual([["player2id"]]);
-    expect(subRequestSpy).toHaveBeenCalledTimes(1);
   });
 
   it("Should send the raw inputs to core and show the links core resolved", async () => {
@@ -179,6 +167,22 @@ describe("Sub request", () => {
     );
   });
 
+  it("Should refuse an incoming player who isn't in the League Discord, without saving", async () => {
+    membersInServer = [inputNames.playerOutInputNames.user];
+    await command.run(interaction);
+    expect(subRequestSpy).not.toHaveBeenCalled();
+    expect(interaction.deferReply).not.toHaveBeenCalled();
+    expect(interaction.invisibleReply).toHaveBeenCalledWith(
+      "Sub request not made. Player 2 isn't in the League Discord. They need to join it first, then you can send this again",
+    );
+  });
+
+  it("Should allow an outgoing player who left the League Discord", async () => {
+    membersInServer = [inputNames.playerInInputNames.user];
+    await command.run(interaction);
+    expect(subRequestSpy).toHaveBeenCalledTimes(1);
+  });
+
   describe("errors", () => {
     const expectPrivateReply = (message: string) => {
       expect(interaction.deleteReply).toHaveBeenCalled();
@@ -188,24 +192,6 @@ describe("Sub request", () => {
         ephemeral: true,
       });
     };
-
-    it("Should refuse an incoming player who isn't in the League Discord, without saving", async () => {
-      isLeagueMemberSpy.mockResolvedValueOnce(false);
-      await command.run(interaction);
-      expect(subRequestSpy).not.toHaveBeenCalled();
-      expectPrivateReply(
-        "Sub request not made. Player 2 isn't in the League Discord. They need to join it first, then you can send this again",
-      );
-    });
-
-    it("Should ask to try again, without saving, when Discord can't be asked", async () => {
-      isLeagueMemberSpy.mockRejectedValueOnce(new Error("Discord failure"));
-      await command.run(interaction);
-      expect(subRequestSpy).not.toHaveBeenCalled();
-      expectPrivateReply(
-        "Sub request not made. Couldn't check whether Player 2 is in the League Discord. Try again in a moment, and ping an admin if it keeps happening",
-      );
-    });
 
     it("Should replace the thinking message with core's reason, privately, when a rule fails", async () => {
       subRequestSpy.mockRejectedValueOnce(

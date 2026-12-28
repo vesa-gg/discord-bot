@@ -8,7 +8,6 @@ import {
 } from "@vesa-gg/core";
 import { LeagueCommandHelper } from "./league-command-helper";
 import { AlertService } from "../../services/alert";
-import { DiscordService } from "../../services/discord";
 
 export class RosterChangeCommand extends MemberCommand {
   inputNames = {
@@ -31,7 +30,6 @@ export class RosterChangeCommand extends MemberCommand {
     alertService: AlertService,
     private leagueService: LeagueService,
     private staticValueService: StaticValueService,
-    private discordService: DiscordService,
   ) {
     super(alertService, "roster-change", "Request a roster change");
     this.addStringInput(this.inputNames.teamName, "Team name", {
@@ -99,20 +97,18 @@ export class RosterChangeCommand extends MemberCommand {
     const additionalComments =
       interaction.options.getString(this.inputNames.additionalComments) ?? "";
 
-    await interaction.deferReply();
-
-    // Only the incoming player: the one going out may have left the server
-    const playerInProblem = await LeagueCommandHelper.INCOMING_PLAYER_PROBLEM(
-      this.discordService,
-      playerIn,
-    );
-    if (playerInProblem) {
-      await LeagueCommandHelper.REPLY_PRIVATELY(
-        interaction,
-        `Roster change not made. ${playerInProblem}`,
+    // Discord also accepts the ID of someone outside the server; getMember is
+    // null for them. The player going out may have left, so isn't checked.
+    if (
+      !interaction.options.getMember(this.inputNames.playerInInputNames.user)
+    ) {
+      await interaction.invisibleReply(
+        `Roster change not made. ${playerIn.displayName} isn't in the League Discord. They need to join it first, then you can send this again`,
       );
       return;
     }
+
+    await interaction.deferReply();
 
     const subApprovalRoleId =
       await this.staticValueService.getSubApprovalRoleId();
