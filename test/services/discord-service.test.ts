@@ -1,4 +1,5 @@
 import {
+  DiscordAPIError,
   Guild,
   Message,
   MessageEditOptions,
@@ -260,6 +261,62 @@ describe("Discord service", () => {
       };
       await expect(causeException).rejects.toThrow(
         "Signup post description not found",
+      );
+    });
+  });
+
+  describe("isLeagueMember()", () => {
+    const fetchMember = jest.fn();
+    const discordError = (code: number, status: number) =>
+      new DiscordAPIError(
+        { code, message: "Discord says no" },
+        code,
+        status,
+        "GET",
+        "url",
+        {},
+      );
+
+    beforeEach(() => {
+      fetchMember.mockReset();
+      const leagueGuild = {
+        members: { fetch: fetchMember },
+      } as unknown as Guild;
+      jest
+        .spyOn(client.guilds.cache, "get")
+        .mockImplementation((id: string) =>
+          id === "league guild id" ? leagueGuild : undefined,
+        );
+    });
+
+    it("asks Discord about the league server, not the cache", async () => {
+      fetchMember.mockResolvedValueOnce({});
+      await expect(discordService.isLeagueMember("player")).resolves.toBe(true);
+      expect(fetchMember).toHaveBeenCalledWith({ user: "player", force: true });
+    });
+
+    it.each([
+      ["Unknown Member", 10007],
+      ["Unknown User", 10013],
+    ])("is false for %s", async (_name, code) => {
+      fetchMember.mockRejectedValueOnce(discordError(code, 404));
+      await expect(discordService.isLeagueMember("player")).resolves.toBe(
+        false,
+      );
+    });
+
+    it.each([
+      ["another Discord error", discordError(50001, 403)],
+      ["a network error", new Error("network down")],
+    ])("throws for %s", async (_name, error) => {
+      fetchMember.mockRejectedValueOnce(error);
+      await expect(discordService.isLeagueMember("player")).rejects.toBe(error);
+    });
+
+    it("throws when the bot can't see the league server", async () => {
+      jest.spyOn(client.guilds.cache, "get").mockReturnValueOnce(undefined);
+      await expect(discordService.isLeagueMember("player")).rejects.toThrow(
+        "League Discord not found",
       );
     });
   });

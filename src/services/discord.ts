@@ -1,4 +1,4 @@
-import { Client } from "discord.js";
+import { Client, DiscordAPIError, RESTJSONErrorCodes } from "discord.js";
 import { appConfig } from "../config";
 import {
   StaticValueService,
@@ -27,6 +27,30 @@ export class DiscordService implements ScrimNotifier {
       return "league";
     }
     return null;
+  }
+
+  // Asks Discord every time (force), because a cached member may have left.
+  // Throws when Discord can't answer, so that never reads as "not a member".
+  async isLeagueMember(userId: string): Promise<boolean> {
+    const guild = this.client.guilds.cache.get(
+      appConfig.discord.guildId.league,
+    );
+    if (!guild) {
+      throw Error("League Discord not found");
+    }
+    try {
+      await guild.members.fetch({ user: userId, force: true });
+      return true;
+    } catch (e) {
+      if (
+        e instanceof DiscordAPIError &&
+        (e.code === RESTJSONErrorCodes.UnknownMember ||
+          e.code === RESTJSONErrorCodes.UnknownUser)
+      ) {
+        return false;
+      }
+      throw e;
+    }
   }
 
   async updateSignupPostDescription(scrim: Scrim, signupCount: number) {

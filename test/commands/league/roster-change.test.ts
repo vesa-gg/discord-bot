@@ -7,10 +7,13 @@ import {
   StaticValueService,
 } from "@vesa-gg/core";
 import { AlertService } from "../../../src/services/alert";
+import { DiscordService } from "../../../src/services/discord";
 import { provideMagickalMock } from "../../mocks/magickal-mock";
 
 // Core owns the league rules and overstat links; these tests mock core and
 // only check what the bot sends it and how the bot replies.
+jest.mock("../../../src/config", () => ({ appConfig: {} }));
+
 describe("Roster change", () => {
   const overstats = {
     player1: getPlayerOverstatUrl("1"),
@@ -25,15 +28,18 @@ describe("Roster change", () => {
 
   const mockLeagueService = provideMagickalMock(LeagueService);
   const mockStaticValueService = provideMagickalMock(StaticValueService);
+  const mockDiscordService = provideMagickalMock(DiscordService);
   const command = new RosterChangeCommand(
     provideMagickalMock(AlertService),
     mockLeagueService,
     mockStaticValueService,
+    mockDiscordService,
   );
   const inputNames = command.inputNames;
 
   let stringInputs: Record<string, string | null>;
   let interaction: CustomInteraction;
+  let isLeagueMemberSpy: jest.SpiedFunction<DiscordService["isLeagueMember"]>;
   let rosterChangeSpy: jest.SpiedFunction<LeagueService["rosterChange"]>;
 
   // What core returns once it has written, with the links it resolved.
@@ -91,6 +97,15 @@ describe("Roster change", () => {
     jest
       .spyOn(mockStaticValueService, "getSubApprovalRoleId")
       .mockResolvedValue("sub-approval-role-id");
+    isLeagueMemberSpy = jest
+      .spyOn(mockDiscordService, "isLeagueMember")
+      .mockResolvedValue(true);
+  });
+
+  it("Should only check that the incoming player is in the League Discord", async () => {
+    await command.run(interaction);
+    expect(isLeagueMemberSpy.mock.calls).toEqual([["player2id"]]);
+    expect(rosterChangeSpy).toHaveBeenCalledTimes(1);
   });
 
   it("Should send the raw inputs to core and show the links core resolved", async () => {
@@ -166,6 +181,24 @@ describe("Roster change", () => {
         ephemeral: true,
       });
     };
+
+    it("Should refuse an incoming player who isn't in the League Discord, without saving", async () => {
+      isLeagueMemberSpy.mockResolvedValueOnce(false);
+      await command.run(interaction);
+      expect(rosterChangeSpy).not.toHaveBeenCalled();
+      expectPrivateReply(
+        "Roster change not made. Player 2 isn't in the League Discord. They need to join it first, then you can send this again",
+      );
+    });
+
+    it("Should ask to try again, without saving, when Discord can't be asked", async () => {
+      isLeagueMemberSpy.mockRejectedValueOnce(new Error("Discord failure"));
+      await command.run(interaction);
+      expect(rosterChangeSpy).not.toHaveBeenCalled();
+      expectPrivateReply(
+        "Roster change not made. Couldn't check whether Player 2 is in the League Discord. Try again in a moment, and ping an admin if it keeps happening",
+      );
+    });
 
     it("Should replace the thinking message with core's reason, privately, when a rule fails", async () => {
       rosterChangeSpy.mockRejectedValueOnce(

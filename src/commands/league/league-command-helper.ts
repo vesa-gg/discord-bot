@@ -1,3 +1,5 @@
+import { User } from "discord.js";
+import { DiscordService } from "../../services/discord";
 import { CustomInteraction } from "../interaction";
 
 export class LeagueCommandHelper {
@@ -13,6 +15,27 @@ export class LeagueCommandHelper {
       return `${e}. Only the player or an admin can change a linked overstat, with the /link-overstat command`;
     }
     return `${e}`;
+  }
+
+  /**
+   * Why this player can't be added to a team, or null when they can. They must
+   * be in the League Discord (core ADR 0006), which core can't check. Being
+   * picked in a League Discord command isn't enough: Discord's user inputs
+   * also accept the ID of someone outside the server.
+   */
+  static async INCOMING_PLAYER_PROBLEM(
+    discordService: DiscordService,
+    playerIn: User,
+  ): Promise<string | null> {
+    try {
+      if (await discordService.isLeagueMember(playerIn.id)) {
+        return null;
+      }
+    } catch (e) {
+      console.error("Could not check League Discord membership", e);
+      return `Couldn't check whether ${playerIn.displayName} is in the League Discord. Try again in a moment, and ping an admin if it keeps happening`;
+    }
+    return `${playerIn.displayName} isn't in the League Discord. They need to join it first, then you can send this again`;
   }
 
   /**

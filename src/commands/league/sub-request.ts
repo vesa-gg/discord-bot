@@ -9,6 +9,7 @@ import {
 } from "@vesa-gg/core";
 import { LeagueCommandHelper } from "./league-command-helper";
 import { AlertService } from "../../services/alert";
+import { DiscordService } from "../../services/discord";
 
 export class LeagueSubRequestCommand extends MemberCommand {
   inputNames = {
@@ -33,6 +34,7 @@ export class LeagueSubRequestCommand extends MemberCommand {
     alertService: AlertService,
     private leagueService: LeagueService,
     private staticValueService: StaticValueService,
+    private discordService: DiscordService,
   ) {
     super(alertService, "sub-request", "Request a sub");
     this.addStringInput(this.inputNames.teamName, "Team name", {
@@ -143,6 +145,19 @@ export class LeagueSubRequestCommand extends MemberCommand {
     };
 
     await interaction.deferReply();
+
+    // Only the incoming player: the one going out may have left the server
+    const playerInProblem = await LeagueCommandHelper.INCOMING_PLAYER_PROBLEM(
+      this.discordService,
+      playerIn,
+    );
+    if (playerInProblem) {
+      await LeagueCommandHelper.REPLY_PRIVATELY(
+        interaction,
+        `Sub request not made. ${playerInProblem}`,
+      );
+      return;
+    }
 
     const subApprovalRoleId =
       await this.staticValueService.getSubApprovalRoleId();

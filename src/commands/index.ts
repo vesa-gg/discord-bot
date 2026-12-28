@@ -102,8 +102,18 @@ export const scrimCommands: Command[] = [
 
 export const leagueCommands: Command[] = [
   new LeagueSignupCommand(alertService),
-  new LeagueSubRequestCommand(alertService, leagueService, staticValueService),
-  new RosterChangeCommand(alertService, leagueService, staticValueService),
+  new LeagueSubRequestCommand(
+    alertService,
+    leagueService,
+    staticValueService,
+    discordService,
+  ),
+  new RosterChangeCommand(
+    alertService,
+    leagueService,
+    staticValueService,
+    discordService,
+  ),
   new RoleAssignmentCommand(alertService, authService),
 ];
 

@@ -8,6 +8,7 @@ import {
 } from "@vesa-gg/core";
 import { LeagueCommandHelper } from "./league-command-helper";
 import { AlertService } from "../../services/alert";
+import { DiscordService } from "../../services/discord";
 
 export class RosterChangeCommand extends MemberCommand {
   inputNames = {
@@ -30,6 +31,7 @@ export class RosterChangeCommand extends MemberCommand {
     alertService: AlertService,
     private leagueService: LeagueService,
     private staticValueService: StaticValueService,
+    private discordService: DiscordService,
   ) {
     super(alertService, "roster-change", "Request a roster change");
     this.addStringInput(this.inputNames.teamName, "Team name", {
@@ -98,6 +100,19 @@ export class RosterChangeCommand extends MemberCommand {
       interaction.options.getString(this.inputNames.additionalComments) ?? "";
 
     await interaction.deferReply();
+
+    // Only the incoming player: the one going out may have left the server
+    const playerInProblem = await LeagueCommandHelper.INCOMING_PLAYER_PROBLEM(
+      this.discordService,
+      playerIn,
+    );
+    if (playerInProblem) {
+      await LeagueCommandHelper.REPLY_PRIVATELY(
+        interaction,
+        `Roster change not made. ${playerInProblem}`,
+      );
+      return;
+    }
 
     const subApprovalRoleId =
       await this.staticValueService.getSubApprovalRoleId();
