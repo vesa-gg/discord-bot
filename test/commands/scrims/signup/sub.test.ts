@@ -35,6 +35,7 @@ describe("Sub player", () => {
   let replaceTeammateSpy: jest.SpiedFunction<RosterService["replaceTeammate"]>;
 
   let command: SubPlayerCommand;
+  let notInServer: string[];
 
   const mockRosterService = provideMagickalMock(RosterService);
   const mockStaticValueService = provideMagickalMock(StaticValueService);
@@ -62,6 +63,7 @@ describe("Sub player", () => {
       member,
       channelId: "forum thread id",
       reply: jest.fn(),
+      invisibleReply: jest.fn(),
       editReply: jest.fn(),
       followUp: jest.fn(),
       options: {
@@ -72,6 +74,7 @@ describe("Sub player", () => {
             return player1;
           }
         },
+        getMember: (key: string) => (notInServer.includes(key) ? null : {}),
         getString: () => "team name",
       },
     } as unknown as CustomInteraction;
@@ -95,6 +98,7 @@ describe("Sub player", () => {
   });
 
   beforeEach(() => {
+    notInServer = [];
     replySpy.mockClear();
     editReplySpy.mockClear();
     followUpSpy.mockClear();
@@ -123,6 +127,22 @@ describe("Sub player", () => {
         `__team name__ new roster: <@unchangedPlayer1>, <@unchangedPlayer2>, <@player2id>`,
     );
     expect(followUpSpy).not.toHaveBeenCalled();
+  });
+
+  it("Should refuse a new player who isn't in the scrim Discord, without saving", async () => {
+    notInServer = ["add-player"];
+    await command.run(basicInteraction);
+    expect(replaceTeammateSpy).not.toHaveBeenCalled();
+    expect(replySpy).not.toHaveBeenCalled();
+    expect(basicInteraction.invisibleReply).toHaveBeenCalledWith(
+      "Sub not made. Player 2 isn't in the scrim Discord. They need to join it first, then you can send this again",
+    );
+  });
+
+  it("Should allow removing a player who left the scrim Discord", async () => {
+    notInServer = ["remove-player"];
+    await command.run(basicInteraction);
+    expect(replaceTeammateSpy).toHaveBeenCalledTimes(1);
   });
 
   it("Should warn with admin override message when new player has no overstat and overstat is required", async () => {

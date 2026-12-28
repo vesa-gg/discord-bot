@@ -41,6 +41,20 @@ export class SignupCommand extends MemberCommand {
     const player2 = interaction.options.getUser("player2", true);
     const player3 = interaction.options.getUser("player3", true);
 
+    // Discord also accepts the ID of someone outside the server; getMember is
+    // null for them
+    const notInServer = [
+      { key: "player1", player: player1 },
+      { key: "player2", player: player2 },
+      { key: "player3", player: player3 },
+    ].filter(({ key }) => !interaction.options.getMember(key));
+    if (notInServer.length > 0) {
+      await interaction.invisibleReply(
+        `Team not signed up. Not in the scrim Discord: ${notInServer.map(({ player }) => player.displayName).join(", ")}. They need to join it first, then you can send this again`,
+      );
+      return;
+    }
+
     await interaction.invisibleReply("Fetched all input, working on request");
 
     let signup: ScrimSignup;
