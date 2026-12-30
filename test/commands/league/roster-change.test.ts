@@ -35,6 +35,10 @@ describe("Roster change", () => {
   let stringInputs: Record<string, string | null>;
   let interaction: CustomInteraction;
   let membersInServer: string[];
+  const approvalRoleOnly = {
+    parse: ["users"],
+    roles: ["sub-approval-role-id"],
+  };
   let rosterChangeSpy: jest.SpiedFunction<LeagueService["rosterChange"]>;
 
   // What core returns once it has written, with the links it resolved.
@@ -110,9 +114,10 @@ describe("Roster change", () => {
       requestingMember,
       "None",
     );
-    expect(interaction.followUp).toHaveBeenCalledWith(
-      `Roster change requested for __Dude Cube__ (Division4)\nRemoving <@player1id> [Overstat](<${overstats.player1}>)\nAdding <@player2id> [Overstat](<${overstats.player2}>)\n[Sheet row #0](<https://docs.google.com/spreadsheets/d/mock_roster_sheet_id>)\nNavigate to the "mock_roster_tab_name" tab at the bottom of the sheet\n<@&sub-approval-role-id>`,
-    );
+    expect(interaction.followUp).toHaveBeenCalledWith({
+      content: `Roster change requested for __Dude Cube__ (Division4)\nRemoving <@player1id> [Overstat](<${overstats.player1}>)\nAdding <@player2id> [Overstat](<${overstats.player2}>)\n[Sheet row #0](<https://docs.google.com/spreadsheets/d/mock_roster_sheet_id>)\nNavigate to the "mock_roster_tab_name" tab at the bottom of the sheet\n<@&sub-approval-role-id>`,
+      allowedMentions: approvalRoleOnly,
+    });
   });
 
   it("Should leave out the sheet row when core returns none", async () => {
@@ -123,9 +128,10 @@ describe("Roster change", () => {
     });
     await command.run(interaction);
     expect(interaction.followUp).toHaveBeenCalledTimes(1);
-    expect(interaction.followUp).toHaveBeenCalledWith(
-      `Roster change requested for __Dude Cube__ (Division4)\nRemoving <@player1id> [Overstat](<${overstats.player1}>)\nAdding <@player2id> [Overstat](<${overstats.player2}>)\n<@&sub-approval-role-id>`,
-    );
+    expect(interaction.followUp).toHaveBeenCalledWith({
+      content: `Roster change requested for __Dude Cube__ (Division4)\nRemoving <@player1id> [Overstat](<${overstats.player1}>)\nAdding <@player2id> [Overstat](<${overstats.player2}>)\n<@&sub-approval-role-id>`,
+      allowedMentions: approvalRoleOnly,
+    });
   });
 
   it("Should pass a player-out link when one is given", async () => {
@@ -155,9 +161,10 @@ describe("Roster change", () => {
       resultWith(undefined, overstats.player2, null),
     );
     await command.run(interaction);
-    expect(interaction.followUp).toHaveBeenCalledWith(
-      `Problem parsing google sheets response, please check sheet to see if your roster change went through before resubmitting\n<https://docs.google.com/spreadsheets/d/mock_roster_sheet_id>`,
-    );
+    expect(interaction.followUp).toHaveBeenCalledWith({
+      content: `Problem parsing google sheets response, please check sheet to see if your roster change went through before resubmitting\n<https://docs.google.com/spreadsheets/d/mock_roster_sheet_id>`,
+      allowedMentions: approvalRoleOnly,
+    });
   });
 
   it("Should refuse an incoming player who isn't in the League Discord, without saving", async () => {

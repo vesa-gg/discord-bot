@@ -200,6 +200,7 @@ export class LeagueSubRequestCommand extends MemberCommand {
       interaction,
       { type: "sub request", teamName },
       post,
+      subApprovalRoleId,
       subResult.playerIn.overstatLink
         ? undefined
         : {

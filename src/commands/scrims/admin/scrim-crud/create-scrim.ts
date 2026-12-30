@@ -141,6 +141,8 @@ export class CreateScrimCommand extends AdminCommand {
       name: postName,
       message: {
         content: introMessage,
+        // Staff write this text, so it may ping roles or @everyone
+        allowedMentions: { parse: ["users", "roles", "everyone"] },
       },
     });
   }
